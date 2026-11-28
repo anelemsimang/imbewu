@@ -1834,3 +1834,78 @@ per second, **0.0087** (from 0.0085 after global routing: the finished
 wires came out slightly faster on the slowest path). This is a finished
 layout of the engine at the typical corner, with 14 wiring violations
 left in the engine and 841 in each block.
+
+## 2026-11-28 - Step 5: whole-chip performance model, Qwen2.5-0.5B (D-026)
+
+`tools/chip_model.py` (`make chip-model`) puts the measured pieces
+together: 504 tiles (a 24 x 21 mesh), each a laid-out 32x32 engine
+(850 MHz, typical corner), the v5 vector unit and 256 KB, joined by the
+network (D-028) to 160 HBM channels on the chip's four edges. Results in
+`results/chip_model.md`; `results/chip_model_1400mhz.md` is the same chip
+at the 1.4 GHz target. It is a roofline (each step takes as long as its
+slowest part) plus a dependency chain for one token's latency, so it is
+optimistic.
+
+Source of each number:
+- **measured:** engine clock and power (the layout), the engine's tick
+  rule, HBM's share of peak with many tiles streaming (61%, `make
+  test-fabric`), vector-unit instruction counts (the real programs).
+- **counted:** the network's busiest link, from the mesh and its routing.
+- **assumed:** the tile count, an HBM3-class memory (4.1 TB/s peak, 80 GB),
+  64-byte network words, and placing each layer's weights over the tiles.
+
+The engine rule is a job of b beats takes max(b, N) ticks, and the last
+result leaves 3N + 8 ticks after the last beat (104 ticks at N = 32). It
+was checked against the v5 engine with hand-down in simulation:
+`--validate`, 9 runs at N = 4, 8 and 16.
+
+**Qwen2.5-0.5B, FP4 weights and FP8 activations, 850 MHz:**
+
+| | Today's design (XY routing) | With inward routing | H100, same model |
+|---|---|---|---|
+| Prompt of 2,048 tokens | 2.1 ms (990,000 tokens/s), compute | same | 0.8 ms |
+| Prompt of 32,768 tokens | 149 ms, **vector unit** | same | 35 ms |
+| One user, context 2,048 | **2,640 tokens/s**, network | 9,090 tokens/s, HBM | 9,750 tokens/s |
+| 64 users, context 2,048 | 43,500 tokens/s, network | 150,000 tokens/s, HBM | 161,000 tokens/s |
+| 256 users, context 2,048 | 53,300 tokens/s, network | 184,000 tokens/s, HBM | 197,000 tokens/s |
+
+(The H100 column puts its published peaks, 990 trillion 8-bit
+multiplications per second and 3.35 TB/s at 80%, through the same
+roofline, with no engine-shape rule. That flatters it.)
+
+Findings:
+1. **The network sets the decode speed, not HBM.** With XY routing
+   (sideways first, then up or down, D-028), the answers from controllers
+   on the top and bottom edges all run along the top and bottom rows of
+   the mesh. The busiest link limits delivery to 0.73 TB/s, against the
+   2.5 TB/s that HBM delivers. "Inward" routing fixes it: answers from the
+   top and bottom go up or down first, those from the sides go sideways
+   first. It reaches 2.50 TB/s, so HBM sets the limit. Mixing the two
+   orders needs a second set of queues in each router so that it cannot
+   deadlock: a router change for the owner to decide. Keeping each tile's
+   weights in the channels in line with it, so every answer travels
+   straight, also works with today's routing (2.13 TB/s). A faster clock
+   alone does not fix it: at 1.4 GHz the limit is 1.19 TB/s.
+2. **Engine power is far over budget.** The layout's power report, at 20%
+   input activity scaled to 850 MHz, gives 2.44 W per engine: **1,228 W
+   for 504 engines at full use**, against the 700 W target for the whole
+   chip. At 1.4 GHz it is 2,023 W. That is about 2.8 pJ per multiply-add.
+   Each block has 5,881 flip-flops for 16 cells, about 370 per cell, so
+   the flip-flops and the clock tree are the first places to look.
+   Network, memories and HBM are not counted yet.
+3. **Long prompts are limited by the vector unit.** At 32,768 tokens,
+   softmax over the scores takes 149 ms against the engines' 80 ms. One
+   vector unit of 32 lanes per engine is too few for long context.
+4. **One user cannot go much faster than 11,000 tokens/s even with
+   unlimited memory speed.** Each token passes through 24 layers of
+   dependent steps, each costing the engine's 104 ticks plus about two
+   mesh crossings: 0.087 ms per token.
+5. **The weights almost fit on the chip:** 250 MB in FP4 against 176 MB
+   of on-chip memory. About 410 KB per tile, instead of 256 KB, would keep
+   them all on chip, so decode would stop reading weights from HBM.
+
+**Progress score (D-026 scale).** Unchanged at **0.0087**: this step laid
+out no new cells and changed no clock. The model's chip of 504 engines at
+the measured 850 MHz would be 439 trillion multiplications per second, a
+score of 4.4. That is a projection, not a layout, and it assumes all 504
+engines keep the one engine's clock.

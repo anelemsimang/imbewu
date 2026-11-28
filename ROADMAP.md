@@ -121,7 +121,9 @@ HBM-speed memory model (about 3 TB/s, 80 GB), about 700 W. Steps:
 - [x] the layout flow on ASAP7 (4x4: 987 MHz inside the engine, typical)
 - [ ] one 32x32 engine laid out as a tile
 - [x] on-chip memory, memory controller and network (D-028 to D-030)
-- [ ] a whole-chip performance model running Qwen2.5-0.5B
+- [x] a whole-chip performance model running Qwen2.5-0.5B (`make chip-model`;
+      found: today's XY routing caps HBM at 0.73 TB/s, engine power
+      1,228 W at full use, long prompts limited by the vector unit)
 - [ ] later: the "1.4 GHz pass" (third multiply tick; split the block-total
       add and adder steps S1a and S3)
 
