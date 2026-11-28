@@ -19,7 +19,7 @@ if [ "$V" = nocvc ]; then
   TOP=fv_noc_router_vc
   SRC="${SYS:-rtl/noc_router_vc.v}"
   PARAMS="chparam -set D $N"
-  K=${KV:-6}; BASE=12
+  K=${KV:-6}; BASE=${BV:-12}
 elif [ "$V" = noc ]; then
   TOP=fv_noc_router
   SRC="${SYS:-rtl/noc_router.v}"
