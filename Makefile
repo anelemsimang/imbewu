@@ -202,7 +202,7 @@ formal:
 	@for n in $(FORMAL_SIZES); do formal/run.sh $$n v3 || exit 1; formal/run.sh $$n v4 || exit 1; done
 	@formal/run.sh 4 v5 2 && formal/run.sh 4 v5 4 && formal/run.sh 8 v5 4 && formal/run.sh 8 v5 8
 	@formal/run.sh 4 mm 4 && formal/run.sh 8 mm 8 && formal/run.sh 16 mm 16
-	@formal/run.sh 2 noc && formal/run.sh 4 noc
+	@formal/run.sh 2 noc && formal/run.sh 4 noc && formal/run.sh 2 nocvc
 
 # Plant bugs on purpose and check the tests catch every one
 mutants:

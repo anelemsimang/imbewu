@@ -15,6 +15,14 @@ BASE=$((2 * N + 4))       # base case depth: long enough for a whole job to come
 V=${2:-v3}
 G=${3:-2}
 PARAMS="chparam -set N $N"
+if [ "$V" = nocvc ] && [ -z "$FO" ]; then
+  # the whole proof in one go is too big; its six parts (safety rules, then
+  # fairness at each output) run three at a time, about 6 minutes
+  R=$(printf "%s\n" 5 0 1 2 3 4 | xargs -P 3 -I{} env FO={} "$0" "$N" nocvc)
+  echo "$R"
+  ! echo "$R" | grep -q "FAILED\|ERROR\|UNKNOWN" && [ "$(echo "$R" | grep -c 'PASSED.*PASSED.*PASSED')" = 6 ]
+  exit $?
+fi
 if [ "$V" = nocvc ]; then
   TOP=fv_noc_router_vc
   SRC="${SYS:-rtl/noc_router_vc.v}"

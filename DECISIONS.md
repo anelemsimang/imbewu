@@ -415,3 +415,8 @@ robin instead of 5-way. Not chosen: a third mesh for memory answers (twice
 the wires), or keeping XY and placing each tile's weights only in the
 channels in line with it (2.1 TB/s, but it ties the software's data layout
 to the floorplan).
+
+Checked: the network tests at full load, and a formal proof of the
+router. The proof covers no overflow, no lost credit, the right exit and
+lane, no flit lost, and fairness, for any traffic. It is split into six
+parts (`formal/run.sh 2 nocvc`, about 6 minutes).

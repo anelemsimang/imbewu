@@ -1940,7 +1940,27 @@ Tests: `make test-noc` now also runs the two-lane mesh on 4x4, 8x8 and
 load: 0 errors, every flit in order. Four planted bugs were added to
 `formal/mutants.sh`. The formal proof of the two-lane router
 (`formal/fv_noc_router_vc.v`, `formal/run.sh 2 nocvc`) has the same five
-properties as the one-lane router, checked lane by lane.
+properties as the one-lane router, checked lane by lane, and passes: base
+case, induction step and the cover, for any traffic in both lanes and any
+router position.
+
+Making that proof finish took three changes. As first written, it did not
+finish in over 2 hours, while the one-lane proof takes 2 minutes.
+1. The router picked its next queue with a 32-bit "remainder after dividing
+   by 10", 50 times over. It now uses a 5-bit add and a subtract of 10.
+   This is the same logic in fewer gates, and the network tests pass
+   unchanged.
+2. N4 (no flit created or lost) was one sum over all 10 queues and 5 links.
+   The solver could not prove that step by step. It is now checked queue
+   by queue: flits that came in, minus flits the next router took, equals
+   flits held plus the one on a link. Added up, this gives the old rule.
+   Three small helper rules were added:
+   - no queue is granted twice in a tick;
+   - an output sends exactly when it grants;
+   - every send is on the link the next tick.
+3. The 50 fairness counters (N5) are split by output (`FO=0..4`), and the
+   safety rules run alone (`FO=5`). The six parts run three at a time
+   and take 5.5 minutes in all. `make formal` now includes this proof.
 
 Whole-chip model (`results/chip_model.md`, now assuming inward routing):
 one user writes 9,090 words/s, up from 2,640; 256 users 184,000 words/s in
