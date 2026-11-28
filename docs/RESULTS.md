@@ -1800,3 +1800,37 @@ net shorts and is timed without its wires.
 delay-line-to-block path above). This comes from global routing, not from
 a finished layout. Counting the engine's input-pin path as well:
 697 MHz, 0.0071.
+
+**Update (2026-11-28): detailed routing finished with simplified block
+outlines.** `tools/w2_simple_lef.py` merges each block's inside on M1-M7
+into one solid obstruction. The engine routes over the blocks only on
+M8/M9, so it never uses those layers there. Shapes reaching the 2 µm
+edge strip stay as they are: 2,739 of 12,900 kept. Detailed routing then
+peaked at 10.2 GB (from more than 14 GB) and left **14 wiring
+violations**. Outputs in `build/layout/eng32t_asap7_p11`; figures from
+extracted wires.
+
+| Path kind (1.1 ns asked) | TT | SS | FF |
+|---|---|---|---|
+| Block to block, setup | +0.159 | -0.294 | +0.409 |
+| Delay-line flip-flop to block, setup | **-0.077** | **-0.568** | +0.201 |
+| Engine flip-flop to flip-flop, setup | +0.759 | +0.605 | +0.847 |
+| Input pin straight into a block, setup | -0.500 | -0.690 | -0.404 |
+| Block to block, hold | +0.037 | +0.082 | +0.012 |
+| Flip-flop to flip-flop, hold | -0.001 | +0.013 | -0.012 |
+| Block to output pin, hold | -0.089 | +0.191 | -0.252 |
+
+**Engine clock** (inside the engine, with the blocks' own internal
+limit of 935 / 650 / 1,219 MHz): **850 MHz typical**, 600 MHz slow,
+about 1,110 MHz fast. The delay-line-to-block path sets it at every
+corner but FF. The input-pin and output-pin paths hang on the assumed
+timing of whatever sits next to the engine (memory, the on-chip
+network). Counting them, the tool's own worst figure is 625 MHz. Two
+hold paths between the engine's own flip-flops fail by 1 and 12 ps: one
+hold buffer each.
+
+**Progress score (D-026 scale).** 1,024 cells x 850 MHz = 0.87 trillion
+per second, **0.0087** (from 0.0085 after global routing: the finished
+wires came out slightly faster on the slowest path). This is a finished
+layout of the engine at the typical corner, with 14 wiring violations
+left in the engine and 841 in each block.
