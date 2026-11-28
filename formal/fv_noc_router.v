@@ -9,7 +9,9 @@
 //   N4  flits are not created or lost inside the router: flits in = flits
 //       out + flits held;
 //   N5  fairness: while a flit waits at the head of input i for output o,
-//       o sends at most 4 other flits before it (round robin over 5 inputs).
+//       o sends at most 4 other flits before it (round robin over 5 inputs);
+//   N6  no flit is stuck: the flit at the head of a queue always asks for
+//       exactly one output (an empty queue for none).
 // Assumptions: upstream neighbours only send with credit (the protocol);
 // the next routers free places in their queues whenever they like.
 module fv_noc_router #(parameter D = 2) (
@@ -103,9 +105,16 @@ module fv_noc_router #(parameter D = 2) (
         n_link = out_v[0] + out_v[1] + out_v[2] + out_v[3] + out_v[4];
         if (!init) assert(n_in == n_out + n_link + held);          // N4
     end
+    integer a, b;
+    // N6
+    reg [4:0] w6;
+    always @(*) if (!init) for (a = 0; a < 5; a = a + 1) begin
+        w6 = f_want[a*5 +: 5];
+        if (f_cnt[a*QW +: QW] != 0) assert(w6 != 0 && (w6 & (w6 - 1)) == 0);
+        else assert(w6 == 0);
+    end
     // N5: overtakes[i][o] counts flits o sent while input i's head waited for it
     reg [2:0] ovt [0:24];
-    integer a, b;
     initial for (a = 0; a < 25; a = a + 1) ovt[a] = 0;
     always @(posedge clk)
         for (a = 0; a < 5; a = a + 1)

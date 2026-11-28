@@ -1962,6 +1962,21 @@ finish in over 2 hours, while the one-lane proof takes 2 minutes.
    safety rules run alone (`FO=5`). The six parts run three at a time
    and take 5.5 minutes in all. `make formal` now includes this proof.
 
+The four planted bugs in the two-lane router are run against the proof.
+Three were caught at once (12-29 s):
+- the output checking lane 0's credit for both lanes;
+- the lane lost on the way out;
+- the credit returned to the other lane.
+
+The fourth, "lane 1 goes X first", was missed. With that bug, a lane-1
+flit that still has to move both ways asks for no exit at all and sits in
+its queue forever. None of the five rules catches that: they check only
+the flits that do leave, and fairness counts only flits asking for an
+exit. A sixth rule closes the gap: N6, the flit at the front of a queue
+always asks for exactly one exit. With it the bug is caught in 18 s, and
+the full proof still passes (7 minutes). The one-lane router's proof had
+the same blind spot and gets the same rule.
+
 Whole-chip model (`results/chip_model.md`, now assuming inward routing):
 one user writes 9,090 words/s, up from 2,640; 256 users 184,000 words/s in
 total, up from 53,300. Both are now limited by HBM, not the network.

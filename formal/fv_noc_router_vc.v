@@ -10,6 +10,7 @@
 //       east/west first; lane 1: north/south first; local when it arrived)
 //       and in the lane it came in;
 //   N4  flits are not created or lost inside the router;
+//   N6  no flit is stuck: the front flit of a queue asks for exactly one output;
 //   N5  fairness: while a queue's head wants output o and its lane has a
 //       credit there, o sends at most 9 other flits before it (round robin
 //       over the 10 queues). A lane without credit never holds up the other
@@ -122,6 +123,15 @@ module fv_noc_router_vc #(parameter D = 2, parameter FO = -1) (
         end
         for (o = 0; o < 5; o = o + 1)
             if (out_v[o]) assert(route(out_flit[o*FW +: FW], out_vc[o]) == o);   // N3
+    end
+    // N6: no flit is stuck: the flit at the front of a queue always asks for
+    // exactly one output (and an empty queue asks for none). With N3 and N5
+    // this means every flit leaves, by the right port, once its lane has room.
+    reg [4:0] w;
+    always @(*) if (!init) for (a = 0; a < 10; a = a + 1) begin
+        w = f_want[a*5 +: 5];
+        if (f_cnt[a*QW +: QW] != 0) assert(w != 0 && (w & (w - 1)) == 0);
+        else assert(w == 0);
     end
     // N3 (lane kept): a flit leaving in lane l came from a lane-l queue
     reg [3:0] sel_q [0:4];
