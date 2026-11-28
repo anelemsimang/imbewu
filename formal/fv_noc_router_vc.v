@@ -135,18 +135,42 @@ module fv_noc_router_vc #(parameter D = 2, parameter FO = -1) (
         for (b = 0; b < 5; b = b + 1) sent_lane[b] <= sel_q[b][0];
     always @(*) if (!init) for (b = 0; b < 5; b = b + 1)
         if (out_v[b]) assert(out_vc[b] == sent_lane[b]);
-    // N4: counts
-    reg [7:0] n_in = 0, n_out = 0;
-    always @(posedge clk) if (!rst) begin
-        n_in  <= n_in + in_v[0] + in_v[1] + in_v[2] + in_v[3] + in_v[4];
-        n_out <= n_out + out_v[0] + out_v[1] + out_v[2] + out_v[3] + out_v[4];
+    // N4, queue by queue (a sum over all 10 queues and 5 links at once was
+    // too hard for the solver): gq[q] counts flits that arrived in queue q
+    // minus flits from q that the next router has taken off the link; it must
+    // equal the flits still in q plus the one from q on a link, if any.
+    // Adding this up over the queues gives: flits in = flits out + on the
+    // links + held, so no flit is created or lost.
+    reg [3:0] lq [0:4];                        // which queue each link's flit came from
+    always @(posedge clk) for (b = 0; b < 5; b = b + 1) lq[b] <= sel_q[b];
+    reg [QW+1:0] gq [0:9];
+    reg [2:0] onl [0:9];
+    always @(*) for (a = 0; a < 10; a = a + 1) begin
+        onl[a] = 0;
+        for (b = 0; b < 5; b = b + 1) onl[a] = onl[a] + (out_v[b] && lq[b] == a);
     end
-    reg [7:0] held, n_link;
-    always @(*) begin
-        held = 0;
-        for (a = 0; a < 10; a = a + 1) held = held + f_cnt[a*QW +: QW];
-        n_link = out_v[0] + out_v[1] + out_v[2] + out_v[3] + out_v[4];
-        if (!init) assert(n_in == n_out + n_link + held);              // N4
+    always @(posedge clk) for (a = 0; a < 10; a = a + 1)
+        gq[a] <= rst ? 0 : gq[a] + arr[a] - onl[a];
+    always @(*) if (!init) for (a = 0; a < 10; a = a + 1) begin
+        assert(onl[a] <= 1);
+        assert(gq[a] == f_cnt[a*QW +: QW] + onl[a]);                    // N4
+    end
+    // N4 one step at a time (keeps the induction small): a queue is granted to
+    // at most one output per tick (no flit copied), an output sends exactly
+    // when it granted a queue, and every send is on the link the next tick
+    reg [4:0] sent;
+    always @(posedge clk) sent <= rst ? 5'd0 : f_send;
+    integer c1, c2;
+    always @(*) if (!init) begin
+        for (a = 0; a < 10; a = a + 1)
+            for (c1 = 0; c1 < 5; c1 = c1 + 1)
+                for (c2 = c1 + 1; c2 < 5; c2 = c2 + 1)
+                    assert(!(f_gnt[a*5+c1] && f_gnt[a*5+c2]));
+        for (c1 = 0; c1 < 5; c1 = c1 + 1) begin
+            assert(f_send[c1] == |{f_gnt[c1], f_gnt[5+c1], f_gnt[10+c1], f_gnt[15+c1],
+                f_gnt[20+c1], f_gnt[25+c1], f_gnt[30+c1], f_gnt[35+c1], f_gnt[40+c1], f_gnt[45+c1]});
+            assert(out_v[c1] == sent[c1]);
+        end
     end
     // N5: ovt[q][o] counts flits o sent while queue q's head could move to o
     reg [3:0] ovt [0:49];
