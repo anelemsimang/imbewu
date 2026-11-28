@@ -18,7 +18,7 @@ PARAMS="chparam -set N $N"
 if [ "$V" = nocvc ]; then
   TOP=fv_noc_router_vc
   SRC="${SYS:-rtl/noc_router_vc.v}"
-  PARAMS="chparam -set D $N"
+  PARAMS="chparam -set D $N -set FO ${FO:--1}"   # FO: split the proof (see the harness)
   K=${KV:-6}; BASE=${BV:-12}
 elif [ "$V" = noc ]; then
   TOP=fv_noc_router
@@ -45,7 +45,7 @@ else
 fi
 OUT=build/formal
 mkdir -p $OUT
-M=$OUT/${V}_${N}_$G${SYS:+_m$$}.smt2   # planted-bug runs get their own file
+M=$OUT/${V}_${N}_$G${FO:+_fo$FO}${SYS:+_m$$}.smt2   # planted-bug runs get their own file
 yosys -q -p "read_verilog -formal $SRC formal/$TOP.v; \
   $PARAMS $TOP; prep -flatten -top $TOP; opt_clean -purge; \
   memory_map; opt -fast; async2sync; dffunmap; write_smt2 $M" 2>/dev/null
@@ -57,7 +57,7 @@ C=$(yosys-smtbmc -s yices -c -t $CD $M | status)
 [ "$V" = v5 ] && V="v5 (G=$G)"
 [ "$V" = mm ] && V="tiling controller (G=$G)"
 [ "$V" = noc ] && V="network router (queue depth $N)"
-[ "$V" = nocvc ] && V="two-lane network router (queue depth $N)"
+[ "$V" = nocvc ] && V="two-lane network router (queue depth $N${FO:+, part FO=$FO})"
 case "$V" in
   network*|two-lane*) echo "formal $V: base case $B, induction step $I, two outputs busy at once reachable $C" ;;
   *) echo "formal $V ${N}x${N}: base case $B, induction step $I, back-to-back jobs reachable $C" ;;

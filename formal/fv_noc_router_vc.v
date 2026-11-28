@@ -17,7 +17,10 @@
 // Assumptions: neighbours send only with credit for that lane; flits arrive
 // only from directions their lane's routing allows; the next routers free
 // places in their queues whenever they like.
-module fv_noc_router_vc #(parameter D = 2) (
+// FO picks which fairness counters are kept, so the proof can be split into
+// small parts that run side by side: -1 all outputs, 0..4 that output only,
+// 5 none (N1-N4 only).
+module fv_noc_router_vc #(parameter D = 2, parameter FO = -1) (
     input wire        clk,
     input wire [4:0]  in_v,
     input wire [4:0]  in_vc,
@@ -151,7 +154,7 @@ module fv_noc_router_vc #(parameter D = 2) (
     always @(posedge clk)
         for (a = 0; a < 10; a = a + 1)
             for (b = 0; b < 5; b = b + 1)
-                if (rst || !f_elig[a*5+b] || f_gnt[a*5+b]) ovt[a*5+b] <= 0;
+                if (rst || !f_elig[a*5+b] || f_gnt[a*5+b] || (FO >= 0 && b != FO)) ovt[a*5+b] <= 0;
                 else if (f_send[b]) ovt[a*5+b] <= ovt[a*5+b] + 1;
     // turns before queue q at output o: (q - last[o] - 1) mod 10, kept narrow
     reg [4:0] dist [0:49];
@@ -160,7 +163,7 @@ module fv_noc_router_vc #(parameter D = 2) (
         if (dist[a] >= 10) dist[a] = dist[a] - 10;
     end
     always @(*) if (!init)
-        for (a = 0; a < 50; a = a + 1) begin
+        for (a = 0; a < 50; a = a + 1) if (FO < 0 || a % 5 == FO) begin
             assert(ovt[a] <= 9);                                       // N5
             if (f_elig[a]) assert(ovt[a] + dist[a] <= 9);
             assert(f_last[4*(a%5) +: 4] <= 9);
