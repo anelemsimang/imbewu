@@ -153,10 +153,16 @@ module fv_noc_router_vc #(parameter D = 2) (
             for (b = 0; b < 5; b = b + 1)
                 if (rst || !f_elig[a*5+b] || f_gnt[a*5+b]) ovt[a*5+b] <= 0;
                 else if (f_send[b]) ovt[a*5+b] <= ovt[a*5+b] + 1;
+    // turns before queue q at output o: (q - last[o] - 1) mod 10, kept narrow
+    reg [4:0] dist [0:49];
+    always @(*) for (a = 0; a < 50; a = a + 1) begin
+        dist[a] = a / 5 + 9 - f_last[4*(a%5) +: 4];
+        if (dist[a] >= 10) dist[a] = dist[a] - 10;
+    end
     always @(*) if (!init)
         for (a = 0; a < 50; a = a + 1) begin
             assert(ovt[a] <= 9);                                       // N5
-            if (f_elig[a]) assert(ovt[a] + ((a / 5 + 9 - f_last[4*(a%5) +: 4]) % 10) <= 9);
+            if (f_elig[a]) assert(ovt[a] + dist[a] <= 9);
             assert(f_last[4*(a%5) +: 4] <= 9);
         end
     // both lanes busy on one output in a row, and two outputs at once

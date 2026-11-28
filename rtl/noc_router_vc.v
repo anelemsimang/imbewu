@@ -98,12 +98,14 @@ module noc_router_vc #(
             end
             reg [3:0] pick;
             reg       any;
-            integer k, c;
+            reg [4:0] c;                       // (last + k) mod 10, kept narrow
+            integer k;
             always @(*) begin
                 pick = 4'd0; any = 1'b0;
                 for (k = 10; k >= 1; k = k - 1) begin
-                    c = (last[o] + k) % 10;
-                    if (elig[o][c]) begin pick = c; any = 1'b1; end
+                    c = last[o] + k;
+                    if (c >= 10) c = c - 10;
+                    if (elig[o][c[3:0]]) begin pick = c[3:0]; any = 1'b1; end
                 end
             end
             assign send[o] = any;
