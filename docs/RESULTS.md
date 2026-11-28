@@ -1909,3 +1909,39 @@ out no new cells and changed no clock. The model's chip of 504 engines at
 the measured 850 MHz would be 439 trillion multiplications per second, a
 score of 4.4. That is a projection, not a layout, and it assumes all 504
 engines keep the one engine's clock.
+
+## 2026-11-28 - Two-lane network: memory answers routed inward (D-032)
+
+`rtl/noc_router_vc.v` gives every link two lanes, each with its own
+queues and credits. Lane 0 goes sideways first (XY), lane 1 up or down
+first (YX). `noc_mesh.v` with `V = 2` uses it; `V = 1` stays the original
+router. Memory controllers on the top and bottom edges answer in lane 1.
+
+Simulation of the full 24 x 21 mesh (`tests/tb_noc.v`, pattern 3: every
+edge node sends to any node at full rate, 2,000 ticks, every flit checked):
+
+| | XY only (before) | Inward (lane 1 for top and bottom) | Model's count |
+|---|---|---|---|
+| Delivered, all sources, steady state | 42.7 words/tick | **68.3 words/tick** | 77.3 (inward) |
+| Slowest source | **0.000** (starved) | 0.728 words/tick | |
+| Longest trip | 7,088 ticks | 124 ticks | |
+
+With XY only, some top and bottom sources got nothing through in the
+steady-state half of the run, and their flits waited up to 7,088 ticks.
+For weights this is what matters: every tile needs data from every
+channel, so the slowest source sets the pace. With inward routing every
+source gets at least 0.73 of its link, and the total is 88% of what the
+model counts by link (the rest is queueing). The model's 2.5 TB/s for
+weights needs 46 words per tick at 850 MHz with 64-byte words, below the
+68 measured.
+
+Tests: `make test-noc` now also runs the two-lane mesh on 4x4, 8x8 and
+3x5 grids, with lanes mixed at random and with the inward rule, up to full
+load: 0 errors, every flit in order. Four planted bugs were added to
+`formal/mutants.sh`. The formal proof of the two-lane router
+(`formal/fv_noc_router_vc.v`, `formal/run.sh 2 nocvc`) has the same five
+properties as the one-lane router, checked lane by lane.
+
+Whole-chip model (`results/chip_model.md`, now assuming inward routing):
+one user writes 9,090 words/s, up from 2,640; 256 users 184,000 words/s in
+total, up from 53,300. Both are now limited by HBM, not the network.
