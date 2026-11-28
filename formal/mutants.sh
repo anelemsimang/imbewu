@@ -80,6 +80,10 @@ mutate() {   # file, description, sed expression, checker (cell|mul|fadd|v4|form
         rm -rf $OUT/fab; OUT=$OUT/fab MC=$m tests/run_fabric_tests.sh > /dev/null 2>&1 && r=missed || r=caught
     elif [ $kind = fabsr ]; then
         rm -rf $OUT/fab; OUT=$OUT/fab SR=$m tests/run_fabric_tests.sh > /dev/null 2>&1 && r=missed || r=caught
+    elif [ $kind = nocvc ]; then
+        rm -rf $OUT/noc; OUT=$OUT/noc NOCVC=$m tests/run_noc_tests.sh > /dev/null 2>&1 && r=missed || r=caught
+    elif [ $kind = formalnocvc ]; then
+        SYS=$m formal/run.sh 2 nocvc > /dev/null 2>&1 && r=missed || r=caught
     elif [ $kind = formalnoc ]; then
         SYS=$m formal/run.sh 2 noc > /dev/null 2>&1 && r=missed || r=caught
     elif [ $kind = formal5 ]; then
@@ -167,6 +171,12 @@ mutate $NR "Y before X (route north/south first)"          's/wire go_s = (dx ==
 mutate $NR "credit not spent when a flit is sent"           's/cred\[p\]  <= cred\[p\] - send\[p\] + out_credit\[p\];/cred[p]  <= cred[p] + out_credit[p];/' formalnoc
 mutate $NR "credit not returned when a flit leaves a queue" 's/in_credit\[p\] <= pop\[p\];/in_credit[p] <= 1'"'"'b0;/' noc
 mutate $NR "round robin stuck on one input"                 's/if (send\[p\]) last\[p\] <= sel\[p\];/if (send[p]) last[p] <= 3'"'"'d4;/' formalnoc
+echo "Two-lane network router (D-032):"
+RV=rtl/noc_router_vc.v
+mutate $RV "lane 1 goes X first like lane 0"               's/assign go_s = dy > my_y;/assign go_s = (dx == my_x) \&\& (dy > my_y);/' formalnocvc
+mutate $RV "output checks lane 0's credit for both lanes" 's/(cred\[2\*o + i%2\] != 0)/(cred[2*o] != 0)/' nocvc
+mutate $RV "lane lost on the way out"                      's/out_vc\[p\] <= sel\[p\]\[0\];/out_vc[p] <= 1'"'"'b0;/' nocvc
+mutate $RV "credit returned to the other lane"             's/in_credit\[p\] <= pop\[p\];/in_credit[p] <= pop[p ^ 1];/' nocvc
 echo "HBM memory controller (D-029):"
 HC=rtl/hbm_ctrl.v
 mutate $HC "read issued one tick too soon after opening a row" 's/b_t_col\[bk\] <= T_RCD - 1;/b_t_col[bk] <= T_RCD - 2;/' hbm

@@ -90,7 +90,7 @@ class Chip:
     hbm_trip_ticks: int = 132    # measured: answer time with many tiles streaming
     tile_kb: int = 256           # ASSUMED (D-030): local memory per tile
     shared_mb: int = 50          # ASSUMED (D-030): shared on-chip memory
-    routing: str = "xy"          # answer-mesh routing (see _network_limit)
+    routing: str = "inward"      # answer-mesh routing (see _network_limit; D-032)
     placement: str = "interleaved"   # where each tile's weights live in HBM (see _demand)
     vu: int = 2                  # vector unit version (v2: one-instruction 2^x and 1/x)
     hbm_pj_bit: float = 4.0      # ASSUMED: HBM3-class energy per bit read, published range 3-5
@@ -186,10 +186,10 @@ def _network_limit(chip):
 
     Each controller port and each mesh link carries one word per tick, and a
     port's channels deliver at most their measured share of peak. Routing:
-    xy      X first, then Y, for every answer (the design today, D-028)
+    xy      X first, then Y, for every answer (one lane, D-028)
     inward  answers from the left and right edges go X first, from the top
-            and bottom edges Y first (leaves the edge rows free; mixing the
-            two orders needs a second set of queues to stay deadlock-free)"""
+            and bottom edges Y first: the two-lane router (D-032,
+            rtl/noc_router_vc.v), lane 1 for the top and bottom controllers"""
     W, H = chip.mesh_w, chip.mesh_h
     ports, share = _ports(chip)
     tiles = [(x, y) for x in range(W) for y in range(H)]
@@ -428,14 +428,14 @@ def write_report(chip, rows, out_md, out_json):
         L.append(f"| {rt} | {pl} | {r_ / 1e12:.2f} TB/s | {w_} |")
     L.append("")
     L.append("## Results\n")
-    L.append("| Phase | W/A | Batch | Context | Time per step | Tokens/s (all users) | Tokens/s per user | Limited by | Engine use (weight layers) | Tokens/s, inward routing | H100, same model of it |")
+    L.append("| Phase | W/A | Batch | Context | Time per step | Tokens/s (all users) | Tokens/s per user | Limited by | Engine use (weight layers) | Tokens/s, XY only (before D-032) | H100, same model of it |")
     L.append("|---|---|---|---|---|---|---|---|---|---|---|")
     for r in rows:
         pu = "-" if r["per_user"] is None else f"{r['per_user']:,.0f}"
         note = "" if r.get("fits", True) else " (does not fit in HBM)"
         L.append(f"| {r['phase']} | {r['weights']}/{r['acts']} | {r['batch']} | {r['ctx']:,} | "
                  f"{r['ms']:.3f} ms | {r['tokens_s']:,.0f}{note} | {pu} | {r['bound']} | "
-                 f"{100 * r['engine_use']:.0f}% | {r['inward_tokens_s']:,.0f} ({r['inward_bound']}) | "
+                 f"{100 * r['engine_use']:.0f}% | {r['xy_tokens_s']:,.0f} ({r['xy_bound']}) | "
                  f"{r['h100_tokens_s']:,.0f} |")
     L.append("")
     L.append("Time of each part per step (ms; the largest sets the step):\n")
@@ -499,10 +499,10 @@ def main():
     if args.clock:
         chip.clock_ghz = args.clock
     rows = study(chip)
-    inward = Chip("inward", **{k: v for k, v in asdict(chip).items() if k not in ("name", "routing")},
-                  routing="inward")
-    for r, q in zip(rows, study(inward)):
-        r["inward_tokens_s"], r["inward_bound"] = q["tokens_s"], q["bound"]
+    xy = Chip("xy", **{k: v for k, v in asdict(chip).items() if k not in ("name", "routing")},
+              routing="xy")
+    for r, q in zip(rows, study(xy)):
+        r["xy_tokens_s"], r["xy_bound"] = q["tokens_s"], q["bound"]
     suffix = "" if not args.clock else f"_{int(args.clock * 1000)}mhz"
     print(write_report(chip, rows, os.path.join(ROOT, "results", f"chip_model{suffix}.md"),
                        os.path.join(ROOT, "results", f"chip_model{suffix}.json")))

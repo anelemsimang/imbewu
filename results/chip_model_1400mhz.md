@@ -11,8 +11,8 @@ Roofline for throughput plus a dependency chain for latency: optimistic.
 | Peak 8-bit multiplications | 723 trillion/s (score 7.23) | counted |
 | HBM | 160 channels, 4.10 TB/s peak, 80 GB | assumed (HBM3 class) |
 | HBM share of peak when many tiles stream | 61% | measured (make test-fabric) |
-| Network word, delivery limit from HBM | 64 B; 13.3 words/tick at the busiest place (a mesh link) = 1.19 TB/s | counted (XY routing) |
-| Weight streaming rate used | 1.19 TB/s, set by network (a mesh link) | |
+| Network word, delivery limit from HBM | 64 B; 27.9 words/tick at the busiest place (HBM) = 2.50 TB/s | counted (XY routing) |
+| Weight streaming rate used | 2.50 TB/s, set by HBM | |
 | Engine power at full use | 2,023 W (4.01 W per engine) | measured (layout, 20% input activity) |
 
 ## Network: how fast HBM answers reach the tiles
@@ -26,53 +26,53 @@ Roofline for throughput plus a dependency chain for latency: optimistic.
 
 ## Results
 
-| Phase | W/A | Batch | Context | Time per step | Tokens/s (all users) | Tokens/s per user | Limited by | Engine use (weight layers) | Tokens/s, inward routing | H100, same model of it |
+| Phase | W/A | Batch | Context | Time per step | Tokens/s (all users) | Tokens/s per user | Limited by | Engine use (weight layers) | Tokens/s, XY only (before D-032) | H100, same model of it |
 |---|---|---|---|---|---|---|---|---|---|---|
 | prefill | fp4/fp8 | 1 | 512 | 0.303 ms | 1,687,605 | - | compute | 76% | 1,687,605 (compute) | 2,682,182 |
 | prefill | fp4/fp8 | 1 | 2,048 | 1.257 ms | 1,629,528 | - | compute | 78% | 1,629,528 (compute) | 2,463,096 |
 | prefill | fp4/fp8 | 1 | 8,192 | 6.275 ms | 1,305,469 | - | compute | 87% | 1,305,469 (compute) | 1,853,919 |
 | prefill | fp4/fp8 | 1 | 32,768 | 90.645 ms | 361,499 | - | vector | 97% | 361,499 (vector) | 931,788 |
-| decode | fp4/fp8 | 1 | 2,048 | 0.230 ms | 4,344 | 4,344 | memory: network (a mesh link) | 1% | 9,086 (memory: HBM) | 9,745 |
-| decode | fp4/fp8 | 1 | 32,768 | 0.388 ms | 2,576 | 2,576 | memory: network (a mesh link) | 1% | 5,388 (memory: HBM) | 5,779 |
-| decode | fp4/fp8 | 16 | 2,048 | 0.388 ms | 41,218 | 2,576 | memory: network (a mesh link) | 18% | 86,205 (memory: HBM) | 92,465 |
-| decode | fp4/fp8 | 64 | 2,048 | 0.894 ms | 71,609 | 1,119 | memory: network (a mesh link) | 41% | 149,765 (memory: HBM) | 160,641 |
-| decode | fp4/fp8 | 256 | 2,048 | 2.916 ms | 87,792 | 343 | memory: network (a mesh link) | 62% | 183,610 (memory: HBM) | 196,943 |
-| decode | fp4/fp8 | 64 | 32,768 | 11.005 ms | 5,816 | 91 | memory: network (a mesh link) | 41% | 12,163 (memory: HBM) | 13,046 |
-| prefill | fp8/fp8 | 1 | 512 | 0.429 ms | 1,193,400 | - | memory: network (a mesh link) | 76% | 1,687,605 (compute) | 2,677,160 |
+| decode | fp4/fp8 | 1 | 2,048 | 0.110 ms | 9,086 | 9,086 | memory: HBM | 1% | 4,344 (memory: network (a mesh link)) | 9,745 |
+| decode | fp4/fp8 | 1 | 32,768 | 0.186 ms | 5,388 | 5,388 | memory: HBM | 1% | 2,576 (memory: network (a mesh link)) | 5,779 |
+| decode | fp4/fp8 | 16 | 2,048 | 0.186 ms | 86,205 | 5,388 | memory: HBM | 18% | 41,218 (memory: network (a mesh link)) | 92,465 |
+| decode | fp4/fp8 | 64 | 2,048 | 0.427 ms | 149,765 | 2,340 | memory: HBM | 41% | 71,609 (memory: network (a mesh link)) | 160,641 |
+| decode | fp4/fp8 | 256 | 2,048 | 1.394 ms | 183,610 | 717 | memory: HBM | 62% | 87,792 (memory: network (a mesh link)) | 196,943 |
+| decode | fp4/fp8 | 64 | 32,768 | 5.262 ms | 12,163 | 190 | memory: HBM | 41% | 5,816 (memory: network (a mesh link)) | 13,046 |
+| prefill | fp8/fp8 | 1 | 512 | 0.303 ms | 1,687,605 | - | compute | 76% | 1,193,400 (memory: network (a mesh link)) | 2,677,160 |
 | prefill | fp8/fp8 | 1 | 2,048 | 1.257 ms | 1,629,528 | - | compute | 78% | 1,629,528 (compute) | 2,463,096 |
 | prefill | fp8/fp8 | 1 | 8,192 | 6.275 ms | 1,305,469 | - | compute | 87% | 1,305,469 (compute) | 1,853,919 |
 | prefill | fp8/fp8 | 1 | 32,768 | 90.645 ms | 361,499 | - | vector | 97% | 361,499 (vector) | 931,788 |
-| decode | fp8/fp8 | 1 | 2,048 | 0.437 ms | 2,289 | 2,289 | memory: network (a mesh link) | 1% | 4,787 (memory: HBM) | 5,134 |
-| decode | fp8/fp8 | 1 | 32,768 | 0.595 ms | 1,681 | 1,681 | memory: network (a mesh link) | 1% | 3,516 (memory: HBM) | 3,771 |
-| decode | fp8/fp8 | 16 | 2,048 | 0.595 ms | 26,895 | 1,681 | memory: network (a mesh link) | 18% | 56,248 (memory: HBM) | 60,333 |
-| decode | fp8/fp8 | 64 | 2,048 | 1.100 ms | 58,157 | 909 | memory: network (a mesh link) | 41% | 121,630 (memory: HBM) | 130,463 |
-| decode | fp8/fp8 | 256 | 2,048 | 3.123 ms | 81,980 | 320 | memory: network (a mesh link) | 62% | 171,454 (memory: HBM) | 183,905 |
-| decode | fp8/fp8 | 64 | 32,768 | 11.212 ms | 5,708 | 89 | memory: network (a mesh link) | 41% | 11,938 (memory: HBM) | 12,805 |
+| decode | fp8/fp8 | 1 | 2,048 | 0.209 ms | 4,787 | 4,787 | memory: HBM | 1% | 2,289 (memory: network (a mesh link)) | 5,134 |
+| decode | fp8/fp8 | 1 | 32,768 | 0.284 ms | 3,516 | 3,516 | memory: HBM | 1% | 1,681 (memory: network (a mesh link)) | 3,771 |
+| decode | fp8/fp8 | 16 | 2,048 | 0.284 ms | 56,248 | 3,516 | memory: HBM | 18% | 26,895 (memory: network (a mesh link)) | 60,333 |
+| decode | fp8/fp8 | 64 | 2,048 | 0.526 ms | 121,630 | 1,900 | memory: HBM | 41% | 58,157 (memory: network (a mesh link)) | 130,463 |
+| decode | fp8/fp8 | 256 | 2,048 | 1.493 ms | 171,454 | 670 | memory: HBM | 62% | 81,980 (memory: network (a mesh link)) | 183,905 |
+| decode | fp8/fp8 | 64 | 32,768 | 5.361 ms | 11,938 | 187 | memory: HBM | 41% | 5,708 (memory: network (a mesh link)) | 12,805 |
 
 Time of each part per step (ms; the largest sets the step):
 
 | Phase | W/A | Batch | Context | Compute | Vector unit | Memory | Network (activations) | Chain |
 |---|---|---|---|---|---|---|---|---|
-| prefill | fp4/fp8 | 1 | 512 | 0.3034 | 0.0646 | 0.2223 | 0.2463 | 0.0 |
-| prefill | fp4/fp8 | 1 | 2,048 | 1.2568 | 0.516 | 0.2302 | 0.9852 | 0.0 |
-| prefill | fp4/fp8 | 1 | 8,192 | 6.2751 | 6.1836 | 0.2618 | 3.9407 | 0.0 |
-| prefill | fp4/fp8 | 1 | 32,768 | 48.2836 | 90.6448 | 0.3882 | 15.7629 | 0.0 |
-| decode | fp4/fp8 | 1 | 2,048 | 0.0495 | 0.0004 | 0.2302 | 0.0005 | 0.0531 |
-| decode | fp4/fp8 | 1 | 32,768 | 0.0562 | 0.0054 | 0.3882 | 0.0005 | 0.0582 |
-| decode | fp4/fp8 | 16 | 2,048 | 0.0567 | 0.0067 | 0.3882 | 0.0077 | 0.0531 |
-| decode | fp4/fp8 | 64 | 2,048 | 0.1308 | 0.0269 | 0.8937 | 0.0308 | 0.0531 |
-| decode | fp4/fp8 | 256 | 2,048 | 0.3961 | 0.1074 | 2.916 | 0.1231 | 0.0531 |
-| decode | fp4/fp8 | 64 | 32,768 | 0.9251 | 0.3487 | 11.005 | 0.0308 | 0.0582 |
-| prefill | fp8/fp8 | 1 | 512 | 0.3034 | 0.0646 | 0.429 | 0.2463 | 0.0 |
-| prefill | fp8/fp8 | 1 | 2,048 | 1.2568 | 0.516 | 0.4369 | 0.9852 | 0.0 |
-| prefill | fp8/fp8 | 1 | 8,192 | 6.2751 | 6.1836 | 0.4685 | 3.9407 | 0.0 |
-| prefill | fp8/fp8 | 1 | 32,768 | 48.2836 | 90.6448 | 0.5949 | 15.7629 | 0.0 |
-| decode | fp8/fp8 | 1 | 2,048 | 0.0495 | 0.0004 | 0.4369 | 0.0005 | 0.0531 |
-| decode | fp8/fp8 | 1 | 32,768 | 0.0562 | 0.0054 | 0.5949 | 0.0005 | 0.0582 |
-| decode | fp8/fp8 | 16 | 2,048 | 0.0567 | 0.0067 | 0.5949 | 0.0077 | 0.0531 |
-| decode | fp8/fp8 | 64 | 2,048 | 0.1308 | 0.0269 | 1.1005 | 0.0308 | 0.0531 |
-| decode | fp8/fp8 | 256 | 2,048 | 0.3961 | 0.1074 | 3.1227 | 0.1231 | 0.0531 |
-| decode | fp8/fp8 | 64 | 32,768 | 0.9251 | 0.3487 | 11.2117 | 0.0308 | 0.0582 |
+| prefill | fp4/fp8 | 1 | 512 | 0.3034 | 0.0646 | 0.1063 | 0.2463 | 0.0 |
+| prefill | fp4/fp8 | 1 | 2,048 | 1.2568 | 0.516 | 0.1101 | 0.9852 | 0.0 |
+| prefill | fp4/fp8 | 1 | 8,192 | 6.2751 | 6.1836 | 0.1252 | 3.9407 | 0.0 |
+| prefill | fp4/fp8 | 1 | 32,768 | 48.2836 | 90.6448 | 0.1856 | 15.7629 | 0.0 |
+| decode | fp4/fp8 | 1 | 2,048 | 0.0495 | 0.0004 | 0.1101 | 0.0005 | 0.0531 |
+| decode | fp4/fp8 | 1 | 32,768 | 0.0562 | 0.0054 | 0.1856 | 0.0005 | 0.0582 |
+| decode | fp4/fp8 | 16 | 2,048 | 0.0567 | 0.0067 | 0.1856 | 0.0077 | 0.0531 |
+| decode | fp4/fp8 | 64 | 2,048 | 0.1308 | 0.0269 | 0.4273 | 0.0308 | 0.0531 |
+| decode | fp4/fp8 | 256 | 2,048 | 0.3961 | 0.1074 | 1.3943 | 0.1231 | 0.0531 |
+| decode | fp4/fp8 | 64 | 32,768 | 0.9251 | 0.3487 | 5.262 | 0.0308 | 0.0582 |
+| prefill | fp8/fp8 | 1 | 512 | 0.3034 | 0.0646 | 0.2051 | 0.2463 | 0.0 |
+| prefill | fp8/fp8 | 1 | 2,048 | 1.2568 | 0.516 | 0.2089 | 0.9852 | 0.0 |
+| prefill | fp8/fp8 | 1 | 8,192 | 6.2751 | 6.1836 | 0.224 | 3.9407 | 0.0 |
+| prefill | fp8/fp8 | 1 | 32,768 | 48.2836 | 90.6448 | 0.2845 | 15.7629 | 0.0 |
+| decode | fp8/fp8 | 1 | 2,048 | 0.0495 | 0.0004 | 0.2089 | 0.0005 | 0.0531 |
+| decode | fp8/fp8 | 1 | 32,768 | 0.0562 | 0.0054 | 0.2845 | 0.0005 | 0.0582 |
+| decode | fp8/fp8 | 16 | 2,048 | 0.0567 | 0.0067 | 0.2845 | 0.0077 | 0.0531 |
+| decode | fp8/fp8 | 64 | 2,048 | 0.1308 | 0.0269 | 0.5262 | 0.0308 | 0.0531 |
+| decode | fp8/fp8 | 256 | 2,048 | 0.3961 | 0.1074 | 1.4931 | 0.1231 | 0.0531 |
+| decode | fp8/fp8 | 64 | 32,768 | 0.9251 | 0.3487 | 5.3608 | 0.0308 | 0.0582 |
 
 - All weights in FP4: 250 MB; on-chip memory 176 MB; keeping them all on chip needs about 407 KB per tile.
 - All weights in FP8: 486 MB; on-chip memory 176 MB; keeping them all on chip needs about 885 KB per tile.

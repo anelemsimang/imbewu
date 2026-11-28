@@ -14,7 +14,7 @@
     "hbm_trip_ticks": 132,
     "tile_kb": 256,
     "shared_mb": 50,
-    "routing": "xy",
+    "routing": "inward",
     "placement": "interleaved",
     "vu": 2,
     "hbm_pj_bit": 4.0
@@ -45,12 +45,12 @@
       "parts": {
         "compute": 0.4997,
         "vector": 0.1065,
-        "memory": 0.3661,
+        "memory": 0.1063,
         "network": 0.4057,
         "chain": 0.0
       },
-      "inward_tokens_s": 1024617.1811726595,
-      "inward_bound": "compute"
+      "xy_tokens_s": 1024617.1811726595,
+      "xy_bound": "compute"
     },
     {
       "phase": "prefill",
@@ -67,12 +67,12 @@
       "parts": {
         "compute": 2.07,
         "vector": 0.8499,
-        "memory": 0.3791,
+        "memory": 0.1101,
         "network": 1.6226,
         "chain": 0.0
       },
-      "inward_tokens_s": 989356.2364452286,
-      "inward_bound": "compute"
+      "xy_tokens_s": 989356.2364452286,
+      "xy_bound": "compute"
     },
     {
       "phase": "prefill",
@@ -89,12 +89,12 @@
       "parts": {
         "compute": 10.3355,
         "vector": 10.1847,
-        "memory": 0.4312,
+        "memory": 0.1252,
         "network": 6.4906,
         "chain": 0.0
       },
-      "inward_tokens_s": 792606.4677926219,
-      "inward_bound": "compute"
+      "xy_tokens_s": 792606.4677926219,
+      "xy_bound": "compute"
     },
     {
       "phase": "prefill",
@@ -111,12 +111,12 @@
       "parts": {
         "compute": 79.526,
         "vector": 149.2972,
-        "memory": 0.6394,
+        "memory": 0.1856,
         "network": 25.9624,
         "chain": 0.0
       },
-      "inward_tokens_s": 219481.60535117058,
-      "inward_bound": "vector"
+      "xy_tokens_s": 219481.60535117058,
+      "xy_bound": "vector"
     },
     {
       "phase": "decode",
@@ -124,22 +124,22 @@
       "acts": "fp8",
       "batch": 1,
       "ctx": 2048,
-      "ms": 0.37913576470588106,
-      "tokens_s": 2637.5775990844904,
-      "per_user": 2637.5775990844904,
-      "bound": "memory: network (a mesh link)",
+      "ms": 0.1100633196721308,
+      "tokens_s": 9085.67907072869,
+      "per_user": 9085.67907072869,
+      "bound": "memory: HBM",
       "engine_use": 0.01139315741317966,
       "fits": true,
       "h100_tokens_s": 9745.461349558469,
       "parts": {
         "compute": 0.0815,
         "vector": 0.0007,
-        "memory": 0.3791,
+        "memory": 0.1101,
         "network": 0.0008,
         "chain": 0.0874
       },
-      "inward_tokens_s": 9085.67907072869,
-      "inward_bound": "memory: HBM"
+      "xy_tokens_s": 2637.5775990844904,
+      "xy_bound": "memory: network (a mesh link)"
     },
     {
       "phase": "decode",
@@ -147,22 +147,22 @@
       "acts": "fp8",
       "batch": 1,
       "ctx": 32768,
-      "ms": 0.6393522352941156,
-      "tokens_s": 1564.083059066774,
-      "per_user": 1564.083059066774,
-      "bound": "memory: network (a mesh link)",
+      "ms": 0.18560430327868793,
+      "tokens_s": 5387.8061140558975,
+      "per_user": 5387.8061140558975,
+      "bound": "memory: HBM",
       "engine_use": 0.01139315741317966,
       "fits": true,
       "h100_tokens_s": 5779.056891037142,
       "parts": {
         "compute": 0.0925,
         "vector": 0.009,
-        "memory": 0.6394,
+        "memory": 0.1856,
         "network": 0.0008,
         "chain": 0.0959
       },
-      "inward_tokens_s": 5387.8061140558975,
-      "inward_bound": "memory: HBM"
+      "xy_tokens_s": 1564.083059066774,
+      "xy_bound": "memory: network (a mesh link)"
     },
     {
       "phase": "decode",
@@ -170,22 +170,22 @@
       "acts": "fp8",
       "batch": 16,
       "ctx": 2048,
-      "ms": 0.6393522352941156,
-      "tokens_s": 25025.328945068384,
-      "per_user": 1564.083059066774,
-      "bound": "memory: network (a mesh link)",
+      "ms": 0.18560430327868793,
+      "tokens_s": 86204.89782489436,
+      "per_user": 5387.8061140558975,
+      "bound": "memory: HBM",
       "engine_use": 0.18229051861087456,
       "fits": true,
       "h100_tokens_s": 92464.91025659427,
       "parts": {
         "compute": 0.0934,
         "vector": 0.0111,
-        "memory": 0.6394,
+        "memory": 0.1856,
         "network": 0.0127,
         "chain": 0.0874
       },
-      "inward_tokens_s": 86204.89782489436,
-      "inward_bound": "memory: HBM"
+      "xy_tokens_s": 25025.328945068384,
+      "xy_bound": "memory: network (a mesh link)"
     },
     {
       "phase": "decode",
@@ -193,22 +193,22 @@
       "acts": "fp8",
       "batch": 64,
       "ctx": 2048,
-      "ms": 1.4720449411764656,
-      "tokens_s": 43476.93348876352,
-      "per_user": 679.32708576193,
-      "bound": "memory: network (a mesh link)",
+      "ms": 0.4273354508196708,
+      "tokens_s": 149765.24853541123,
+      "per_user": 2340.0820083658004,
+      "bound": "memory: HBM",
       "engine_use": 0.41423288060657754,
       "fits": true,
       "h100_tokens_s": 160640.87557429113,
       "parts": {
         "compute": 0.2155,
         "vector": 0.0442,
-        "memory": 1.472,
+        "memory": 0.4273,
         "network": 0.0507,
         "chain": 0.0874
       },
-      "inward_tokens_s": 149765.24853541123,
-      "inward_bound": "memory: HBM"
+      "xy_tokens_s": 43476.93348876352,
+      "xy_bound": "memory: network (a mesh link)"
     },
     {
       "phase": "decode",
@@ -216,22 +216,22 @@
       "acts": "fp8",
       "batch": 256,
       "ctx": 2048,
-      "ms": 4.802815764705866,
-      "tokens_s": 53302.06540114452,
-      "per_user": 208.2111929732208,
-      "bound": "memory: network (a mesh link)",
+      "ms": 1.3942600409836021,
+      "tokens_s": 183609.93822888366,
+      "per_user": 717.2263212065768,
+      "bound": "memory: HBM",
       "engine_use": 0.6191775776311467,
       "fits": true,
       "h100_tokens_s": 196943.29311819875,
       "parts": {
         "compute": 0.6524,
         "vector": 0.1769,
-        "memory": 4.8028,
+        "memory": 1.3943,
         "network": 0.2028,
         "chain": 0.0874
       },
-      "inward_tokens_s": 183609.93822888366,
-      "inward_bound": "memory: HBM"
+      "xy_tokens_s": 53302.06540114452,
+      "xy_bound": "memory: network (a mesh link)"
     },
     {
       "phase": "decode",
@@ -239,22 +239,22 @@
       "acts": "fp8",
       "batch": 64,
       "ctx": 32768,
-      "ms": 18.125899058823467,
-      "tokens_s": 3530.859340676157,
-      "per_user": 55.16967719806495,
-      "bound": "memory: network (a mesh link)",
+      "ms": 5.261958401639327,
+      "tokens_s": 12162.771940587982,
+      "per_user": 190.0433115716872,
+      "bound": "memory: HBM",
       "engine_use": 0.41423288060657754,
       "fits": true,
       "h100_tokens_s": 13046.006019777667,
       "parts": {
         "compute": 1.5238,
         "vector": 0.5743,
-        "memory": 18.1259,
+        "memory": 5.262,
         "network": 0.0507,
         "chain": 0.0959
       },
-      "inward_tokens_s": 12162.771940587982,
-      "inward_bound": "memory: HBM"
+      "xy_tokens_s": 3530.859340676157,
+      "xy_bound": "memory: network (a mesh link)"
     },
     {
       "phase": "prefill",
@@ -262,21 +262,21 @@
       "acts": "fp8",
       "batch": 1,
       "ctx": 512,
-      "ms": 0.7066312941176446,
-      "tokens_s": 724564.5703242219,
+      "ms": 0.4996988235294117,
+      "tokens_s": 1024617.1811726595,
       "per_user": null,
-      "bound": "memory: network (a mesh link)",
+      "bound": "compute",
       "engine_use": 0.7614829647329489,
       "h100_tokens_s": 2677159.5337347076,
       "parts": {
         "compute": 0.4997,
         "vector": 0.1065,
-        "memory": 0.7066,
+        "memory": 0.2051,
         "network": 0.4057,
         "chain": 0.0
       },
-      "inward_tokens_s": 1024617.1811726595,
-      "inward_bound": "compute"
+      "xy_tokens_s": 724564.5703242219,
+      "xy_bound": "memory: network (a mesh link)"
     },
     {
       "phase": "prefill",
@@ -293,12 +293,12 @@
       "parts": {
         "compute": 2.07,
         "vector": 0.8499,
-        "memory": 0.7196,
+        "memory": 0.2089,
         "network": 1.6226,
         "chain": 0.0
       },
-      "inward_tokens_s": 989356.2364452286,
-      "inward_bound": "compute"
+      "xy_tokens_s": 989356.2364452286,
+      "xy_bound": "compute"
     },
     {
       "phase": "prefill",
@@ -315,12 +315,12 @@
       "parts": {
         "compute": 10.3355,
         "vector": 10.1847,
-        "memory": 0.7717,
+        "memory": 0.224,
         "network": 6.4906,
         "chain": 0.0
       },
-      "inward_tokens_s": 792606.4677926219,
-      "inward_bound": "compute"
+      "xy_tokens_s": 792606.4677926219,
+      "xy_bound": "compute"
     },
     {
       "phase": "prefill",
@@ -337,12 +337,12 @@
       "parts": {
         "compute": 79.526,
         "vector": 149.2972,
-        "memory": 0.9799,
+        "memory": 0.2845,
         "network": 25.9624,
         "chain": 0.0
       },
-      "inward_tokens_s": 219481.60535117058,
-      "inward_bound": "vector"
+      "xy_tokens_s": 219481.60535117058,
+      "xy_bound": "vector"
     },
     {
       "phase": "decode",
@@ -350,22 +350,22 @@
       "acts": "fp8",
       "batch": 1,
       "ctx": 2048,
-      "ms": 0.7196421176470563,
-      "tokens_s": 1389.5795916859377,
-      "per_user": 1389.5795916859377,
-      "bound": "memory: network (a mesh link)",
+      "ms": 0.20891249999999933,
+      "tokens_s": 4786.692993478146,
+      "per_user": 4786.692993478146,
+      "bound": "memory: HBM",
       "engine_use": 0.01139315741317966,
       "fits": true,
       "h100_tokens_s": 5134.292241339568,
       "parts": {
         "compute": 0.0815,
         "vector": 0.0007,
-        "memory": 0.7196,
+        "memory": 0.2089,
         "network": 0.0008,
         "chain": 0.0874
       },
-      "inward_tokens_s": 4786.692993478146,
-      "inward_bound": "memory: HBM"
+      "xy_tokens_s": 1389.5795916859377,
+      "xy_bound": "memory: network (a mesh link)"
     },
     {
       "phase": "decode",
@@ -373,22 +373,22 @@
       "acts": "fp8",
       "batch": 1,
       "ctx": 32768,
-      "ms": 0.9798585882352907,
-      "tokens_s": 1020.5554270856406,
-      "per_user": 1020.5554270856406,
-      "bound": "memory: network (a mesh link)",
+      "ms": 0.2844534836065565,
+      "tokens_s": 3515.513282949123,
+      "per_user": 3515.513282949123,
+      "bound": "memory: HBM",
       "engine_use": 0.01139315741317966,
       "fits": true,
       "h100_tokens_s": 3770.802221400975,
       "parts": {
         "compute": 0.0925,
         "vector": 0.009,
-        "memory": 0.9799,
+        "memory": 0.2845,
         "network": 0.0008,
         "chain": 0.0959
       },
-      "inward_tokens_s": 3515.513282949123,
-      "inward_bound": "memory: HBM"
+      "xy_tokens_s": 1020.5554270856406,
+      "xy_bound": "memory: network (a mesh link)"
     },
     {
       "phase": "decode",
@@ -396,22 +396,22 @@
       "acts": "fp8",
       "batch": 16,
       "ctx": 2048,
-      "ms": 0.9798585882352907,
-      "tokens_s": 16328.88683337025,
-      "per_user": 1020.5554270856406,
-      "bound": "memory: network (a mesh link)",
+      "ms": 0.2844534836065565,
+      "tokens_s": 56248.21252718597,
+      "per_user": 3515.513282949123,
+      "bound": "memory: HBM",
       "engine_use": 0.18229051861087456,
       "fits": true,
       "h100_tokens_s": 60332.8355424156,
       "parts": {
         "compute": 0.0934,
         "vector": 0.0111,
-        "memory": 0.9799,
+        "memory": 0.2845,
         "network": 0.0127,
         "chain": 0.0874
       },
-      "inward_tokens_s": 56248.21252718597,
-      "inward_bound": "memory: HBM"
+      "xy_tokens_s": 16328.88683337025,
+      "xy_bound": "memory: network (a mesh link)"
     },
     {
       "phase": "decode",
@@ -419,22 +419,22 @@
       "acts": "fp8",
       "batch": 64,
       "ctx": 2048,
-      "ms": 1.8125512941176407,
-      "tokens_s": 35309.34556594468,
-      "per_user": 551.7085244678856,
-      "bound": "memory: network (a mesh link)",
+      "ms": 0.5261846311475393,
+      "tokens_s": 121630.31037304232,
+      "per_user": 1900.4735995787862,
+      "bound": "memory: HBM",
       "engine_use": 0.41423288060657754,
       "fits": true,
       "h100_tokens_s": 130462.83931534659,
       "parts": {
         "compute": 0.2155,
         "vector": 0.0442,
-        "memory": 1.8126,
+        "memory": 0.5262,
         "network": 0.0507,
         "chain": 0.0874
       },
-      "inward_tokens_s": 121630.31037304232,
-      "inward_bound": "memory: HBM"
+      "xy_tokens_s": 35309.34556594468,
+      "xy_bound": "memory: network (a mesh link)"
     },
     {
       "phase": "decode",
@@ -442,22 +442,22 @@
       "acts": "fp8",
       "batch": 256,
       "ctx": 2048,
-      "ms": 5.143322117647041,
-      "tokens_s": 49773.27768790699,
-      "per_user": 194.4268659683867,
-      "bound": "memory: network (a mesh link)",
+      "ms": 1.4931092213114707,
+      "tokens_s": 171454.30243551955,
+      "per_user": 669.7433688887483,
+      "bound": "memory: HBM",
       "engine_use": 0.6191775776311467,
       "fits": true,
       "h100_tokens_s": 183904.94145715568,
       "parts": {
         "compute": 0.6524,
         "vector": 0.1769,
-        "memory": 5.1433,
+        "memory": 1.4931,
         "network": 0.2028,
         "chain": 0.0874
       },
-      "inward_tokens_s": 171454.30243551955,
-      "inward_bound": "memory: HBM"
+      "xy_tokens_s": 49773.27768790699,
+      "xy_bound": "memory: network (a mesh link)"
     },
     {
       "phase": "decode",
@@ -465,22 +465,22 @@
       "acts": "fp8",
       "batch": 64,
       "ctx": 32768,
-      "ms": 18.46640541176464,
-      "tokens_s": 3465.753002434716,
-      "per_user": 54.15239066304244,
-      "bound": "memory: network (a mesh link)",
+      "ms": 5.3608075819671965,
+      "tokens_s": 11938.49975426923,
+      "per_user": 186.53905866045673,
+      "bound": "memory: HBM",
       "engine_use": 0.41423288060657754,
       "fits": true,
       "h100_tokens_s": 12805.447674437051,
       "parts": {
         "compute": 1.5238,
         "vector": 0.5743,
-        "memory": 18.4664,
+        "memory": 5.3608,
         "network": 0.0507,
         "chain": 0.0959
       },
-      "inward_tokens_s": 11938.49975426923,
-      "inward_bound": "memory: HBM"
+      "xy_tokens_s": 3465.753002434716,
+      "xy_bound": "memory: network (a mesh link)"
     }
   ]
 }

@@ -392,3 +392,26 @@ cells in the 2-3 µm gaps. The engine routes over the blocks on M8/M9,
 which the blocks leave free. Detailed routing of the whole engine needs
 more than 15 GB of memory (stopped at 14 GB), so it waits for a bigger
 machine or simpler block outlines.
+
+### D-032 - Two lanes on the network: XY and YX, memory answers routed inward
+Decided 2026-11-28 by the project owner, after the whole-chip model (step
+5) found that XY routing lets HBM answers reach the tiles at only
+0.73 TB/s: answers from controllers on the top and bottom edges all go
+sideways first, along the edge rows. `rtl/noc_router_vc.v` gives every
+link two lanes, each with its own queues and credits. Lane 0 goes east or
+west first (XY); lane 1 goes north or south first (YX). The sender picks a
+flit's lane and it never changes lane. Controllers on the top and bottom
+edges answer in lane 1, the rest in lane 0 ("inward").
+
+It cannot deadlock: each lane on its own turns only one way (X to Y, or Y
+to X), so neither has a circle of waits, and a flit never waits for the
+other lane. Each lane has its own credits, and an output only offers a
+turn to flits whose lane has room downstream.
+
+`noc_mesh.v` takes `V = 2` for the two-lane router; `V = 1` stays the
+original router, so the existing fabric tests are unchanged. Cost: twice
+the queue storage per router, a lane bit per link, and a 10-way round
+robin instead of 5-way. Not chosen: a third mesh for memory answers (twice
+the wires), or keeping XY and placing each tile's weights only in the
+channels in line with it (2.1 TB/s, but it ties the software's data layout
+to the floorplan).
