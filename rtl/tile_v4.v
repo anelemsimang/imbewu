@@ -82,7 +82,8 @@ module tile_v4 #(
     parameter G   = 16,
     parameter SAW = 10,          // SRAM address width per half
     parameter EAW = 20,          // main-memory address width
-    parameter NCMD = 16
+    parameter NCMD = 16,
+    parameter DRAIN = 0          // passed to the engine (matmul_unit.v)
 ) (
     input  wire              clk,
     input  wire              rst,
@@ -156,7 +157,7 @@ module tile_v4 #(
     reg          mm_start;
     wire         mm_busy, mm_done, mm_feed;
     wire [15:0]  a16, b16, sa16, sb16, c16;
-    matmul_unit #(.N(N), .G(G), .AW(16)) u_mm (
+    matmul_unit #(.N(N), .G(G), .AW(16), .DRAIN(DRAIN)) u_mm (
         .clk(clk), .rst(rst), .start(mm_start),
         .cfg_mt(ccmd[87:80]), .cfg_nt(ccmd[79:72]), .cfg_beats(ccmd[71:56]),
         .cfg_bb(ccmd[55:40]), .cfg_nb(ccmd[39:24]), .cfg_fa(ccmd[23:22]), .cfg_fb(ccmd[21:20]), .cfg_pk(ccmd[18]),
@@ -260,11 +261,29 @@ module tile_v4 #(
     mx_quant #(.N(N)) u_q (.clk(clk), .rst(rst), .fmt(q_fmt), .in_valid(q_iv), .in_data(q_id),
         .out_valid(q_ov), .out_codes(q_codes), .out_last(q_olast), .out_scale(q_scale));
 
-    // transpose buffer: codes and block scales of N tokens (lane = token)
-    reg [7:0]  tq [0:N*CMAX-1];              // token i, column c at i*CMAX + c
-    reg [7:0]  ts [0:N*(CMAX/32)-1];         // token i, block b at i*(CMAX/32) + b
+    // transpose buffer: codes and block scales of N tokens (lane = token).
+    // One bank per token, so that each bank has one write and one read per
+    // tick and can be a memory block (register file) on the chip: bank i
+    // holds token i's codes as CMAX/N words of N codes (column c is byte
+    // c % N of word c / N) and its block scales (block b at entry b).
+    // A converter word goes into one bank; the emit step reads one code (or
+    // scale) from every bank at once.
+    wire [7:0] tq_rd [0:N-1];                // token li's code at column pe
+    wire [7:0] ts_rd [0:N-1];                // token li's scale for block pe - p_kc
     // post-processed output, in the engine's input layout (A, then A scales)
     reg [W8-1:0] pmem [0:2*(1<<SAW)+63];
+    genvar gb;
+    generate for (gb = 0; gb < N; gb = gb + 1) begin : tbank
+        reg [W8-1:0] tqw [0:CMAX/N-1];
+        reg [7:0]    tsw [0:CMAX/32-1];
+        always @(posedge clk) if (!rst && q_ov && qrow % N == gb) begin
+            tqw[qword] <= q_codes;
+            if (q_olast) tsw[qblk] <= q_scale;
+        end
+        wire [W8-1:0] w = tqw[pe / N];
+        assign tq_rd[gb] = w[8 * (pe % N) +: 8];
+        assign ts_rd[gb] = tsw[pe - p_kc];
+    end endgenerate
 
     localparam PS_IDLE = 0, PS_RD = 1, PS_WT = 2, PS_CAP = 3, PS_VU = 4, PS_VUW1 = 5,
                PS_VUW = 6, PS_FEED = 7, PS_ROWEND = 8, PS_DRAIN = 9, PS_EMIT = 10;
@@ -386,10 +405,10 @@ module tile_v4 #(
             PS_EMIT: begin                       // transposed words: A columns, then scales
                 if (pe < p_kc) begin
                     for (li = 0; li < N; li = li + 1)
-                        pmem[p_tile * p_kc + pe][8*li +: 8] <= tq[li * CMAX + pe];
+                        pmem[p_tile * p_kc + pe][8*li +: 8] <= tq_rd[li];
                 end else begin
                     for (li = 0; li < N; li = li + 1)
-                        pmem[f_mt(pcmd) * p_kc + p_tile * p_kb + (pe - p_kc)][8*li +: 8] <= ts[li * (CMAX/32) + pe - p_kc];
+                        pmem[f_mt(pcmd) * p_kc + p_tile * p_kb + (pe - p_kc)][8*li +: 8] <= ts_rd[li];
                 end
                 if (pe + 1 == p_kc + p_kb) begin
                     if (pr == p_rows) begin
@@ -400,13 +419,8 @@ module tile_v4 #(
             default: pstate <= PS_IDLE;
             endcase
             // converter output -> transpose buffer
-            if (q_ov) begin
-                for (li = 0; li < N; li = li + 1)
-                    tq[(qrow % N) * CMAX + qword * N + li] <= q_codes[8*li +: 8];
-                if (q_olast) begin
-                    ts[(qrow % N) * (CMAX/32) + qblk] <= q_scale;
-                    qblk <= qblk + 1;
-                end
+            if (q_ov) begin                  // (the banks below take the codes and scale)
+                if (q_olast) qblk <= qblk + 1;
                 if (qword + 1 == p_nt) begin qword <= 0; qblk <= 0; qrow <= qrow + 1; end
                 else qword <= qword + 1;
             end

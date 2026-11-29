@@ -26,7 +26,8 @@
 module matmul_unit #(
     parameter N  = 4,
     parameter G  = 16,
-    parameter AW = 16
+    parameter AW = 16,
+    parameter DRAIN = 0       // 1: the laid-out engine, results handed down the columns (D-031)
 ) (
     input  wire            clk,
     input  wire            rst,
@@ -118,7 +119,7 @@ module matmul_unit #(
     wire            o_valid;
     wire [IW-1:0]   o_idx;
     wire [N*32-1:0] o_row;
-    systolic_v5 #(.N(N), .G(G)) u_eng (
+    systolic_v5 #(.N(N), .G(G), .DRAIN(DRAIN)) u_eng (
         .clk(clk), .rst(rst), .in_valid(t_v), .in_blk_last(t_bl), .in_job_last(t_jl),
         .in_fa(cfg_fa), .in_fb(cfg_fb), .in_ph(t_ph), .a_col(a_data), .b_row(b_data),
         .in_a_scale(sa_data), .in_b_scale(sb_data),

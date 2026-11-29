@@ -420,3 +420,52 @@ Checked: the network tests at full load, and a formal proof of the
 router. The proof covers no overflow, no lost credit, the right exit and
 lane, no flit lost, and fairness, for any traffic. It is split into six
 parts (`formal/run.sh 2 nocvc`, about 6 minutes).
+
+### D-033 - The chip tile: tiles joined only by their edge links
+Decided 2026-11-29, after the owner chose to build the tile next so the
+score can grow by repetition (copying a proven tile), not by perfecting one
+engine. The tile (`rtl/chip_tile.v`) is the existing tile (`tile_v4.v`:
+engine, vector unit, local memory, data mover) plus a network interface
+(`rtl/tile_ni.v`) and its two routers (`rtl/node_routers.v`: requests one
+lane, answers two lanes, D-032). Its only connections are the clock,
+reset, its grid position and the network links on its four sides. So
+copies placed edge to edge make a chip, with no wiring between tiles
+(abutment). HBM controllers sit in the grid the same way
+(`rtl/chip_mc.v`), on the top and bottom rows.
+
+How the interface works:
+- Main memory: a tile's words are spread over 2^lch channels in turn.
+  Chip address = the tile's base address + its own address; the channel
+  is its low bits, and the channel's grid place comes from a table.
+- Order: read answers come back from many channels in any order. A
+  reorder buffer (128 entries; a memory block) hands them to the tile in
+  the order it asked, which is what the tile expects.
+- Writes: the controller confirms every write. The tile reports "done"
+  only when all its writes are confirmed, so a host never reads answers
+  that are still on the way.
+- Set-up over the network: requests addressed to the tile itself write
+  its commands, vector-unit program and data, base address and channel
+  table; start it; or read its status. A host anywhere on the network
+  runs the chip, and the tile needs no other wires.
+
+Choices:
+- Each tile's base address lets every tile run the same program in its
+  own window of memory.
+- The engine inside the tile is the laid-out hand-down engine (DRAIN = 1,
+  D-031); `tile_v4` and `matmul_unit` take DRAIN as a setting (default 0,
+  so earlier tests are unchanged).
+- For the layout, every large memory in the tile must be a memory block
+  with one read and one write per tick. The transpose buffer was read one
+  byte from each of N token rows at once, so it is split into one bank per
+  token: same behaviour, all tile tests pass.
+
+Not chosen: a separate set-up bus or scan chain (extra wires along every
+tile, and a second network to check); controllers outside the grid (they
+need addresses outside it; a row of controllers inside the grid is the
+same at one hop more).
+
+Checked: `make test-chip`. A 4x4 grid (8 tiles, 7 controllers, a host)
+runs three real three-layer jobs (SiLU, RMSNorm, softmax; FP8, FP4 and
+INT8 middle formats). All 8 tiles run each job at once, and every
+intermediate and final word of every tile is checked in the HBM models:
+0 errors.
