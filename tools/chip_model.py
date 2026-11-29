@@ -42,6 +42,22 @@ BITS = {"fp8": 8, "fp4": 4, "bf16": 16, "fp32": 32}
 LANES = {"fp8": 1, "fp4": 2}          # multiplies per cell per tick (both sides FP4: 2)
 
 
+def _block_power():
+    """Measured power of one engine block (16 cells) at 1.333 GHz, typical
+    corner, from results/power_blocks.json (tools/power_measure.sh): real
+    Qwen data, FP8 and FP4 weights, and a block with nothing to do. Before
+    that measurement: the layout report at an assumed 20% input activity."""
+    p = os.path.join(ROOT, "results", "power_blocks.json")
+    if os.path.exists(p):
+        d = json.load(open(p))
+        return (d["sets"]["qwen_fp8"]["mean"], d["sets"]["qwen_fp4"]["mean"], d["idle"]["total"],
+                d["leakage"], "measured (real Qwen data on the block's gates)")
+    return 58.835, 58.835, 58.835, 0.0075, "layout report, 20% input activity ASSUMED"
+
+
+BLK = _block_power()
+
+
 # ------------------------------------------------------------------ the model
 @dataclass
 class Model:
@@ -94,6 +110,16 @@ class Chip:
     placement: str = "interleaved"   # where each tile's weights live in HBM (see _demand)
     vu: int = 2                  # vector unit version (v2: one-instruction 2^x and 1/x)
     hbm_pj_bit: float = 4.0      # ASSUMED: HBM3-class energy per bit read, published range 3-5
+    # power (the power model, W4); block figures at the block's own 1.333 GHz
+    blk_mw_fp8: float = BLK[0]   # measured: one 16-cell block computing, FP8 weights
+    blk_mw_fp4: float = BLK[1]   # measured: the same with FP4 weights
+    blk_mw_idle: float = BLK[2]  # measured: a block with nothing to do (clock still running)
+    blk_mw_leak: float = BLK[3]  # measured: leakage per block, 25 C
+    noc_pj_bit_hop: float = 0.3  # ASSUMED: one network hop (router + about 1 mm of wire), 7 nm class
+    sram_pj_bit: float = 0.15    # ASSUMED: tile memory read or write, 7 nm class
+    vu_mw: float = 100.0         # ASSUMED: a busy vector unit (32 FP32 lanes, not yet laid out)
+    sram_leak_mw_mb: float = 5.0  # ASSUMED: memory leakage at operating temperature
+    clock_gating: bool = False   # design: engines have no clock gating yet
 
     @property
     def tiles(self):
@@ -112,13 +138,20 @@ class Chip:
         multiplications per second. FP8 x FP8 counts one product per cell."""
         return 10 * self.mults_per_s("fp8") / 1e15
 
+    def engine_mw_at(self, state="fp8"):
+        """One engine's power: its 64 blocks (state "fp8" or "fp4": computing,
+        "idle": nothing to do) plus the engine's own logic (38.9 mW at
+        0.909 GHz, layout report at an ASSUMED 20% input activity); all
+        scaled to this clock (same supply, 0.7 V). With clock gating an idle
+        engine draws only its leakage."""
+        if state == "idle" and self.clock_gating:
+            return 64 * self.blk_mw_leak
+        blk = {"fp8": self.blk_mw_fp8, "fp4": self.blk_mw_fp4, "idle": self.blk_mw_idle}[state]
+        return 64 * blk * self.clock_ghz / (1 / 0.75) + 38.912 * self.clock_ghz / (1 / 1.1)
+
     @property
     def engine_mw(self):
-        """One engine's power from the layout reports at 20% input activity
-        (build/layout/*/final_power_act0.2.rpt): each of the 64 blocks 58.8 mW
-        at 1.333 GHz, the engine's own logic 38.9 mW at 0.909 GHz; scaled to
-        this clock (same supply, 0.7 V; leakage is under 0.1%)."""
-        return 64 * 58.835 * self.clock_ghz / (1 / 0.75) + 38.912 * self.clock_ghz / (1 / 1.1)
+        return self.engine_mw_at("fp8")
 
     @property
     def hbm_peak(self):
@@ -345,9 +378,43 @@ def step(chip, model, tokens, ctx, batch, w_fmt, a_fmt, prefill):
                 hbm_bytes=wbytes + head_bytes + kv)
 
 
+def edge_hops(chip):
+    """Average hops from a memory controller's edge port to a tile, over all
+    ports (weighted by their channels) and all tiles."""
+    ports, share = _ports(chip)
+    tiles = [(x, y) for x in range(chip.mesh_w) for y in range(chip.mesh_h)]
+    tot = sum(c * sum(abs(px - x) + abs(py - y) + 1 for x, y in tiles)
+              for (_, px, py), c in zip(ports, share))
+    return tot / (sum(share) * len(tiles))
+
+
+def energy(chip, model, r, tokens, batch, w_fmt):
+    """Joules of one step (r from step()), by part. Engines: computing
+    for the compute time, idle (clock running, measured) for the rest of the
+    step. HBM: every byte read. Network: weights and cache from the edge to
+    the tiles (average hops), activations one hop per tile they reach. Tile
+    memory: weights written once and read once per 32 tokens, activations
+    written and read once. Vector units busy for their time. Leakage: blocks
+    (measured) and memory (ASSUMED) for the whole step."""
+    T, comp = r["total"], r["compute"]
+    state = "fp4" if w_fmt == "fp4" else "fp8"
+    e = {}
+    e["engines computing"] = chip.tiles * chip.engine_mw_at(state) * 1e-3 * comp
+    e["engines idle"] = chip.tiles * chip.engine_mw_at("idle") * 1e-3 * (T - comp)
+    e["vector units"] = chip.tiles * chip.vu_mw * 1e-3 * r["vector"]
+    e["HBM"] = r["hbm_bytes"] * 8 * chip.hbm_pj_bit * 1e-12
+    act_bytes = r["network"] * chip.word_bytes * chip.f * chip.tiles
+    e["network"] = (r["hbm_bytes"] * edge_hops(chip) + act_bytes) * 8 * chip.noc_pj_bit_hop * 1e-12
+    reads = math.ceil(tokens * batch / chip.N)
+    e["tile memory"] = (r["hbm_bytes"] * (1 + reads) + 2 * act_bytes) * 8 * chip.sram_pj_bit * 1e-12
+    mb = (chip.tiles * chip.tile_kb) / 1024 + chip.shared_mb
+    e["leakage"] = (chip.tiles * 64 * chip.blk_mw_leak + mb * chip.sram_leak_mw_mb) * 1e-3 * T
+    return e
+
+
 # ------------------------------------------------------------------ study
 H100 = dict(name="H100 SXM (same roofline, published peaks)", fp8_mults=990e12,
-            hbm=3.35e12, hbm_share=0.8)
+            hbm=3.35e12, hbm_share=0.8, watts=700)   # published board power limit
 
 
 def h100_step(model, tokens, ctx, batch, w_fmt, prefill):
@@ -375,7 +442,8 @@ def study(chip):
             rows.append(dict(phase="prefill", weights=w, acts=a, batch=1, ctx=prompt,
                              ms=1e3 * r["total"], tokens_s=prompt / r["total"],
                              per_user=None, bound=r["bound"], engine_use=r["engine_use"],
-                             h100_tokens_s=prompt / h, parts=_ms(r)))
+                             h100_tokens_s=prompt / h, parts=_ms(r),
+                             **_power(chip, model, r, prompt, 1, w, prompt / h)))
         for batch, ctx in ((1, 2048), (1, 32768), (16, 2048), (64, 2048), (256, 2048), (64, 32768)):
             r = step(chip, model, 1, ctx, batch, w, a, prefill=False)
             fits = r["weights_gb"] + r["kv_gb"] <= chip.hbm_gb
@@ -384,8 +452,16 @@ def study(chip):
                              ms=1e3 * r["total"], tokens_s=batch / r["total"],
                              per_user=1 / r["total"], bound=r["bound"],
                              engine_use=r["engine_use"], fits=fits,
-                             h100_tokens_s=batch / h, parts=_ms(r)))
+                             h100_tokens_s=batch / h, parts=_ms(r),
+                             **_power(chip, model, r, 1, batch, w, batch / h)))
     return rows
+
+
+def _power(chip, model, r, tokens, batch, w, h100_tokens_s):
+    e = energy(chip, model, r, tokens, batch, w)
+    J = sum(e.values())
+    return dict(watts=J / r["total"], joules=J, energy={k: round(v / r["total"], 2) for k, v in e.items()},
+                tokens_j=tokens * batch / J, h100_tokens_j=h100_tokens_s / H100["watts"])
 
 
 def _ms(r):
@@ -417,7 +493,8 @@ def write_report(chip, rows, out_md, out_json):
     L.append(f"| HBM share of peak when many tiles stream | {100 * chip.hbm_share:.0f}% | measured (make test-fabric) |")
     L.append(f"| Network word, delivery limit from HBM | {chip.word_bytes} B; {words:.1f} words/tick at the busiest place ({where}) = {words * chip.word_bytes * chip.f / 1e12:.2f} TB/s | counted (XY routing) |")
     L.append(f"| Weight streaming rate used | {rate / 1e12:.2f} TB/s, set by {lim} | |")
-    L.append(f"| Engine power at full use | {chip.tiles * chip.engine_mw / 1e3:,.0f} W ({chip.engine_mw / 1e3:.2f} W per engine) | measured (layout, 20% input activity) |")
+    L.append(f"| Engine power, computing (FP8 weights) | {chip.tiles * chip.engine_mw_at('fp8') / 1e3:,.0f} W ({chip.engine_mw_at('fp8') / 1e3:.2f} W per engine) | {BLK[4]} |")
+    L.append(f"| Engine power, nothing to do | {chip.tiles * chip.engine_mw_at('idle') / 1e3:,.0f} W ({chip.engine_mw_at('idle') / 1e3:.2f} W per engine) | {BLK[4]}{'; clock gated' if chip.clock_gating else '; no clock gating yet'} |")
     L.append("")
     L.append("## Network: how fast HBM answers reach the tiles\n")
     L.append("| Routing of answers | Where weights live | Rate | Set by |\n|---|---|---|---|")
@@ -446,6 +523,23 @@ def write_report(chip, rows, out_md, out_json):
         L.append(f"| {r['phase']} | {r['weights']}/{r['acts']} | {r['batch']} | {r['ctx']:,} | "
                  f"{p['compute']} | {p['vector']} | {p['memory']} | {p['network']} | {p['chain']} |")
     L.append("")
+    L.append("## Power\n")
+    L.append("Engines: measured on the block's gates with real Qwen data (results/power_blocks.md);")
+    L.append(f"zero-delay simulation, so glitches are not counted. HBM {chip.hbm_pj_bit} pJ/bit, network "
+             f"{chip.noc_pj_bit_hop} pJ/bit per hop ({edge_hops(chip):.1f} hops from the edge on average), tile memory "
+             f"{chip.sram_pj_bit} pJ/bit, vector unit {chip.vu_mw:.0f} mW busy, memory leakage "
+             f"{chip.sram_leak_mw_mb} mW/MB: ASSUMED (7 nm class). Not counted: chip-wide clock wiring, "
+             "control, PCIe and other I/O, power-supply losses. H100: its published 700 W limit; in "
+             "memory-bound decode it may draw less, so its figure is a lower bound.\n")
+    parts = list(rows[0]["energy"])
+    L.append("| Phase | W/A | Batch | Context | Chip power | " + " | ".join(parts) +
+             " | Tokens per joule | H100 tokens per joule | Imbewu / H100 |")
+    L.append("|---|---|---|---|---|" + "---|" * len(parts) + "---|---|---|")
+    for r in rows:
+        L.append(f"| {r['phase']} | {r['weights']}/{r['acts']} | {r['batch']} | {r['ctx']:,} | "
+                 f"**{r['watts']:,.0f} W** | " + " | ".join(f"{r['energy'][k]:,.0f}" for k in parts) +
+                 f" | {r['tokens_j']:,.1f} | {r['h100_tokens_j']:,.1f} | {r['tokens_j'] / r['h100_tokens_j']:.1f}x |")
+    L.append("\n(Part columns in watts, averaged over the step.)\n")
     for w in ("fp4", "fp8"):
         tot, have, need = onchip_weights(chip, model, w)
         L.append(f"- All weights in {w.upper()}: {tot:.0f} MB; on-chip memory {have:.0f} MB; keeping them "

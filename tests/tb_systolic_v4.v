@@ -5,6 +5,9 @@
 //   columns (DRAIN = 1, D-031) and checks it gives every output of the plain
 //   one exactly N ticks later (valid, row number and row, tick for tick)
 // Plusargs: +PRE=<prefix>  optional +DUMP=<file>
+//   -DBLKDUMP (with -DV5 -DDRAIN, N = 32): +BLKDUMP=<prefix> records, every
+//   tick, the inputs and outputs of three laid-out blocks (rows 0, 15 and 31)
+//   for replay on their gate netlist (tools/power_measure.sh)
 `timescale 1ns/1ps
 `ifndef GRID_N
 `define GRID_N 4
@@ -67,6 +70,25 @@ module tb_systolic_v4;
         end
         for (q = N - 1; q > 0; q = q - 1) begin dv[q] <= dv[q-1]; di[q] <= di[q-1]; dw[q] <= dw[q-1]; end
         dv[0] <= rst ? 1'b0 : r_valid; di[0] <= r_idx; dw[0] <= r_row;
+    end
+`endif
+`ifdef BLKDUMP
+    reg [1023:0] bd_name;
+    integer bd_on = 0, bi0, bo0, bi1, bo1, bi2, bo2;
+`define BLK(R, G) dut.row[R].grp[G].blk.u_blk
+`define BLK_IN(R, G) {`BLK(R,G).rst, `BLK(R,G).cap_in, `BLK(R,G).inj_in, `BLK(R,G).a_in, `BLK(R,G).b_in, `BLK(R,G).dr_in}
+`define BLK_OUT(R, G) {`BLK(R,G).cap_out, `BLK(R,G).inj_out, `BLK(R,G).a_out, `BLK(R,G).b_out, `BLK(R,G).dr_out}
+    initial if ($value$plusargs("BLKDUMP=%s", bd_name)) begin
+        bd_on = 1;
+        bi0 = $fopen({bd_name, "_r0_in.hex"}, "w");  bo0 = $fopen({bd_name, "_r0_out.hex"}, "w");
+        bi1 = $fopen({bd_name, "_r15_in.hex"}, "w"); bo1 = $fopen({bd_name, "_r15_out.hex"}, "w");
+        bi2 = $fopen({bd_name, "_r31_in.hex"}, "w"); bo2 = $fopen({bd_name, "_r31_out.hex"}, "w");
+    end
+    // sampled mid-tick: the inputs the block sees at the next rising edge
+    always @(negedge clk) if (bd_on) begin
+        $fwrite(bi0, "%h\n", `BLK_IN(0, 0));  $fwrite(bo0, "%h\n", `BLK_OUT(0, 0));
+        $fwrite(bi1, "%h\n", `BLK_IN(15, 1)); $fwrite(bo1, "%h\n", `BLK_OUT(15, 1));
+        $fwrite(bi2, "%h\n", `BLK_IN(31, 0)); $fwrite(bo2, "%h\n", `BLK_OUT(31, 0));
     end
 `endif
 `ifdef V5
