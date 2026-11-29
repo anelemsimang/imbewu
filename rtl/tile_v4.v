@@ -236,6 +236,9 @@ module tile_v4 #(
 
     // ---- post-processing: vector unit, FP32 -> MX converter, transpose ----------
     localparam CMAX = 64 * N;                // longest row: 64 words of N numbers
+    // N is a power of two: x / N and x % N are written as bit selections
+    // (the same results; synthesis kept 32-bit dividers for the / and %)
+    localparam LN = $clog2(N);
     localparam D_PST = 6;                    // data mover: storing post-processed words
     reg          posting;                    // the post stage owns the vector unit's ports
     reg          vu_start;
@@ -285,12 +288,12 @@ module tile_v4 #(
     generate for (gb = 0; gb < N; gb = gb + 1) begin : tbank
         reg [W8-1:0] tqw [0:CMAX/N-1];
         reg [7:0]    tsw [0:CMAX/32-1];
-        always @(posedge clk) if (!rst && q_ov && qrow % N == gb) begin
+        always @(posedge clk) if (!rst && q_ov && qrow[LN-1:0] == gb) begin
             tqw[qword] <= q_codes;
             if (q_olast) tsw[qblk] <= q_scale;
         end
-        wire [W8-1:0] w = tqw[pe / N];
-        assign tq_rd[gb] = w[8 * (pe % N) +: 8];
+        wire [W8-1:0] w = tqw[pe >> LN];
+        assign tq_rd[gb] = w[8 * pe[LN-1:0] +: 8];
         assign ts_rd[gb] = tsw[pe - p_kc];
     end endgenerate
 
@@ -305,10 +308,12 @@ module tile_v4 #(
     reg [15:0]  pi;                          // data mover: post-processed words stored
     wire [7:0]  p_nt  = f_nt(pcmd);
     wire [15:0] p_kc  = f_nt(pcmd) * N;      // columns per row (next layer's K)
-    wire [15:0] p_kb  = p_kc / 32;           // blocks per row
+    wire [15:0] p_kb  = p_kc >> 5;           // blocks per row
     wire [15:0] p_rows = f_mt(pcmd) * N;
-    wire [15:0] p_tile = (pr - 1) / N;       // token tile just finished (in PS_EMIT)
-    wire [15:0] n_p   = f_mt(dcmd) * (f_nt(dcmd) * N + f_nt(dcmd) * N / 32);
+    wire [31:0] pr_m1  = {16'd0, pr} - 32'd1;
+    wire [15:0] p_tile = pr_m1 >> LN;        // token tile just finished (in PS_EMIT)
+    wire [31:0] nt_n  = f_nt(dcmd) * N;
+    wire [15:0] n_p   = f_mt(dcmd) * (nt_n + (nt_n >> 5));
     integer li;
 
     always @(posedge clk) begin
@@ -407,7 +412,7 @@ module tile_v4 #(
             end
             PS_ROWEND: begin
                 pr <= pr + 1;
-                pstate <= ((pr + 1) % N == 0) ? PS_DRAIN : PS_RD;
+                pstate <= (pr[LN-1:0] == N - 1) ? PS_DRAIN : PS_RD;
             end
             PS_DRAIN:                            // wait for the converter to finish these rows
                 if (qrow == pr && !fv && !q_iv) begin pe <= 0; pstate <= PS_EMIT; end
