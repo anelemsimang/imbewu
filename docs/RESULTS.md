@@ -2116,3 +2116,36 @@ route. So the vector unit gets the engine's treatment: one lane (about
 vector unit from 32 copies, then the tile.
 
 Score unchanged at 0.0087: no new engines are laid out yet.
+
+### One vector-unit lane, laid out (2026-11-29)
+
+Each vector-unit instruction now takes 4 ticks (VUMC = 4, about 4.8 ns at
+the tile's 1.2 ns tick), because one lane's arithmetic takes about 3.4 ns
+before wires. All tests pass with it: vector unit, tile, and the 4x4 chip
+(2,096 words, 0 errors on each job). The chip jobs take 0.3-2.3% longer
+(SiLU 16,317 -> 16,368 ticks, RMSNorm 15,876 -> 16,565, softmax
+16,581 -> 16,953): memory traffic, not the vector unit, sets their pace.
+
+The lane (`vu_lane`, no flip-flops) laid out on ASAP7
+(`PDK=asap7 TOP=vu_lane ABC=tools/w2_abc_comb.script tools/w2_layout.sh 32 4.8 lane_asap7_p48`,
+16 minutes; inputs and outputs given 0.4 ns each for the registers around it):
+
+| | Lane |
+|---|---|
+| Budget, input to output | 4.8 ns (4 ticks) |
+| Met after routing, real wires | yes, 0.02 ns to spare |
+| Longest input-to-output delay (block model): normal / slow / fast | 3.96 / 5.94 / 2.89 ns |
+| Size | 89 x 89 um (0.008 mm^2); cells 3,724 um^2 |
+| Routing rule violations left | 4 (2 spacing, 2 shorts) |
+
+The default gate-mapping recipe ran for over 2 hours on the lane without
+finishing (its equivalence checks stall on the multipliers); a lighter one
+for blocks with no flip-flops (`tools/w2_abc_comb.script`) maps it in
+minutes.
+
+Open: at the slow corner the lane needs 5.9 ns, more than 4 ticks of
+1.2 ns; the slow-corner chip clock is lower anyway (the engine's slow
+corner is checked the same way), or VUMC = 5 covers it. The 4 routing
+violations are to be cleared before any real tape-out.
+
+Score unchanged at 0.0087.
