@@ -21,7 +21,7 @@ TIE="-hicell TIEHIx1_ASAP7_75t_R H -locell TIELOx1_ASAP7_75t_R L"; BUF="BUFx2_AS
 # a: the same tick)
 MEMS="imb_sram_1024x1024:1024:1024:s imb_sram_1024x256:1024:256:s imb_sram_1088x256:1088:256:s
       imb_sram_128x256:128:256:s imb_sram_64x256:64:256:s imb_sram_1024x32:1024:32:s
-      imb_rf_256x1024:256:1024:as"
+      imb_rf_64x256_a:64:256:a imb_rf_256x1024_aa:256:1024:aa imb_rf_256x1024_as:256:1024:as"
 for m in $MEMS; do python3 tools/w2_mem.py $MEM ${m//:/ } > /dev/null; done
 
 # KS=1: fast (Kogge-Stone) adders as in the engine; mapping them all at once
@@ -50,7 +50,7 @@ RTL=$(echo $RTL)            # one line: yosys ends a command at a line break
 yosys -p "read_verilog -I rtl $OUT/bb_engine.v $MEM/imb_*[0-9].v $RTL; \
   chparam -set N 32 -set SAW 9 -set DRAIN 1 chip_tile; hierarchy -top chip_tile; \
   synth -top chip_tile -noshare -run :fine; \
-  techmap -map tools/w2_memmap.v t:\$mem_v2; \
+  techmap -autoproc -map tools/w2_memmap.v t:\$mem_v2; \
   tee -o $OUT/mems_left.txt select -count t:\$mem_v2; \
   $KS \
   synth -top chip_tile -run fine:; \
