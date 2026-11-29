@@ -99,7 +99,7 @@ module tile_v4 #(
     output reg               mem_req,
     output reg               mem_we,
     output reg  [EAW-1:0]    mem_addr,
-    output reg  [N*8-1:0]    mem_wdata,
+    output wire [N*8-1:0]    mem_wdata,
     input  wire              mem_ready,
     input  wire              mem_rvalid,
     input  wire [N*8-1:0]    mem_rdata,
@@ -272,6 +272,15 @@ module tile_v4 #(
     wire [7:0] ts_rd [0:N-1];                // token li's scale for block pe - p_kc
     // post-processed output, in the engine's input layout (A, then A scales)
     reg [W8-1:0] pmem [0:2*(1<<SAW)+63];
+    // the data mover's write data: its own register, or (while storing
+    // post-processed words) the word read from pmem one tick earlier, so
+    // that pmem is an ordinary memory block (read data a tick after the
+    // address); the read is only made in that state, so the word holds
+    reg  [W8-1:0] mw_r, pm_rd;
+    reg           mw_p;
+    assign mem_wdata = mw_p ? pm_rd : mw_r;
+    wire [15:0]   pm_raddr = pi + (mem_req && mem_ready);
+    always @(posedge clk) if (dstate == D_PST) pm_rd <= pmem[pm_raddr];
     genvar gb;
     generate for (gb = 0; gb < N; gb = gb + 1) begin : tbank
         reg [W8-1:0] tqw [0:CMAX/N-1];
@@ -518,7 +527,7 @@ module tile_v4 #(
                 mem_req   <= 1'b1;
                 mem_we    <= 1'b1;
                 mem_addr  <= f_out(dcmd) + {cw, 2'b00};
-                mem_wdata <= c_rd[W8-1:0];
+                mw_r <= c_rd[W8-1:0]; mw_p <= 1'b0;
                 dstate    <= D_ST_SEND;
             end
             D_ST_SEND: begin                     // send quarters 1-3 as each is accepted
@@ -535,12 +544,12 @@ module tile_v4 #(
                             cbuf      <= c_rd;
                             part      <= 2'd0;
                             mem_addr  <= f_out(dcmd) + {cw + 1'b1, 2'b00};
-                            mem_wdata <= c_rd[W8-1:0];
+                            mw_r <= c_rd[W8-1:0]; mw_p <= 1'b0;
                         end
                     end else begin
                         part      <= part + 1;
                         mem_addr  <= f_out(dcmd) + {cw, 2'b00} + part + 1;
-                        mem_wdata <= cbuf >> (W8 * (part + 1));
+                        mw_r <= cbuf >> (W8 * (part + 1)); mw_p <= 1'b0;
                     end
                 end
             end
@@ -549,7 +558,7 @@ module tile_v4 #(
                 mem_req   <= (pi + (mem_req && mem_ready) < n_p);
                 mem_we    <= 1'b1;
                 mem_addr  <= f_out(dcmd) + pi + (mem_req && mem_ready);
-                mem_wdata <= pmem[pi + (mem_req && mem_ready)];
+                mw_p <= 1'b1;
                 if (pi + (mem_req && mem_ready) == n_p) begin
                     mem_req <= 1'b0; mem_we <= 1'b0;
                     nst <= nst + 1;
