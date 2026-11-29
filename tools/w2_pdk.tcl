@@ -106,6 +106,11 @@ proc w2_read_tech {P corner} {
       read_liberty $d/model_$corner.lib
     }
   }
+  # MEMS: stand-in memory blocks (tools/w2_mem.py), each NAME.lef + NAME.lib
+  # (one set of figures, used for every corner)
+  if {[info exists ::env(MEMS)]} {
+    foreach m $::env(MEMS) { read_lef $m.lef; read_liberty $m.lib }
+  }
 }
 
 # The engine (tools/w2_engine.sh) wires over its blocks on the two thick top

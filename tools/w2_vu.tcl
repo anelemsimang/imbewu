@@ -31,7 +31,7 @@ proc vu_constraints {clkname} {
   set_false_path -from [get_ports rst]
   # what an instruction reads: the start points behind the lanes' inputs
   set lp [get_pins -hierarchical {lane*u_l/a* lane*u_l/b* lane*u_l/op*}]
-  set sp [all_fanin -to $lp -startpoints_only -flat]
+  set sp [get_fanin -to $lp -startpoints_only -only_cells -flat]
   set_multicycle_path -setup $MC -from $sp
   set_multicycle_path -hold [expr {$MC - 1}] -from $sp
   return [llength $sp]

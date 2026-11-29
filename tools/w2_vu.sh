@@ -25,7 +25,7 @@ for f in abstract.lef model_TT.lib model_SS.lib model_FF.lib; do
 done
 MEMS="imb_sram_1024x32:1024:32:s imb_rf_256x1024_aa:256:1024:aa imb_rf_256x1024_as:256:1024:as"
 for m in $MEMS; do python3 tools/w2_mem.py $MEM ${m//:/ } > /dev/null; done
-export MACROS="$L $(for m in $MEMS; do echo $MEM/${m%%:*}; done)"
+export MACROS=$L
 
 if [ $STAGE = synth ] || [ $STAGE = all ] || [ $STAGE = place ]; then
 STUBS=$(echo $(ls $MEM/imb_*.v | grep -v _sim.v))
@@ -50,8 +50,7 @@ fi
 export W2_SIG_LAYERS=M2-M9 W2_CLK_LAYERS=M4-M9
 python3 tools/w2_simple_lef.py $L/abstract.lef $L/abstract_simple.lef
 export MACRO_LEF=abstract_simple.lef
-for m in $MEMS; do n=$MEM/${m%%:*}; mkdir -p $n; cp $n.lef $n/abstract_simple.lef; for c in TT SS FF; do cp $n.lib $n/model_$c.lib; done; done
-# (the stand-in memories have one set of figures, used for every corner)
+export MEMS="$(for m in $MEMS; do echo $MEM/${m%%:*}; done)"
 if [ $STAGE = all ] || [ $STAGE = place ]; then
 PERIOD=$PERIOD PLATFORM=$P OUT=$OUT $OPENROAD -exit -no_init tools/w2_vu.tcl > $OUT/place.log 2>&1 \
   || { tail -30 $OUT/place.log; exit 1; }
