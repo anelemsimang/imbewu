@@ -80,43 +80,13 @@ module vu_v2 #(
     assign vmem_rdata = vmem[vmem_addr];
 
     // ---- per-lane arithmetic ------------------------------------------------
-    wire [L*32-1:0] r_add, r_sub, r_mul, r_max, r_min, r_floor, r_pow2, r_rcp, r_rsq;
-    wire [L*32-1:0] r_ex2, r_rcpf;
+    // one lane's arithmetic and its result for this instruction (vu_lane
+    // below: a module of its own, so the layout can repeat one lane)
+    wire [L*32-1:0] R;
     genvar l;
     generate
         for (l = 0; l < L; l = l + 1) begin : lane
-            wire [31:0] a = A[l*32 +: 32], b = B[l*32 +: 32];
-            vu_sfu u_sfu (.a(a), .ex2(r_ex2[l*32 +: 32]), .rcp(r_rcpf[l*32 +: 32]));
-            fp32_add u_add (.a(a), .b(b), .y(r_add[l*32 +: 32]));
-            fp32_add u_sub (.a(a), .b({~b[31], b[30:0]}), .y(r_sub[l*32 +: 32]));
-            fp32_mul u_mul (.a(a), .b(b), .y(r_mul[l*32 +: 32]));
-            // max / min of two FP32 numbers (no NaNs expected)
-            wire a_lt_b = (a[31] != b[31]) ? (a[31] && !(a[30:0] == 0 && b[30:0] == 0))
-                                           : (a[31] ? (a[30:0] > b[30:0]) : (a[30:0] < b[30:0]));
-            assign r_max[l*32 +: 32] = a_lt_b ? b : a;
-            assign r_min[l*32 +: 32] = a_lt_b ? a : b;
-            // floor: drop the fraction bits (towards zero), then subtract 1
-            // if the number was negative and had a fraction
-            wire [7:0]  ex = a[30:23];
-            wire [31:0] fmask = (ex >= 8'd150) ? 32'hFFFFFFFF :
-                                (ex < 8'd127)  ? 32'h80000000 :
-                                ~((32'h007FFFFF) >> (ex - 8'd127));
-            wire [31:0] tr = a & fmask;                       // truncated
-            wire        frac = (tr != a);
-            wire [31:0] tr_m1;
-            fp32_add u_fl (.a(tr), .b(32'hBF800000), .y(tr_m1));   // tr - 1
-            assign r_floor[l*32 +: 32] = (a[31] && frac) ? tr_m1 : tr;
-            // 2^n for a whole number n held as FP32, clamped to -126..127
-            wire [23:0] mm = {1'b1, a[22:0]};
-            wire [7:0]  k  = (ex < 8'd127) ? 8'd0 :
-                             (ex > 8'd133) ? 8'd200 : mm[23:16] >> (8'd134 - ex);
-            wire signed [9:0] n = a[31] ? -$signed({2'b0, k}) : $signed({2'b0, k});
-            wire signed [9:0] nc = (n > 10'sd127) ? 10'sd127 : (n < -10'sd126) ? -10'sd126 : n;
-            wire [9:0] be = nc + 10'sd127;
-            assign r_pow2[l*32 +: 32] = {1'b0, be[7:0], 23'd0};
-            // first guesses for 1/x and 1/sqrt(x) (well-known integer tricks)
-            assign r_rcp[l*32 +: 32] = 32'h7EF311C3 - {1'b0, a[30:0]};
-            assign r_rsq[l*32 +: 32] = 32'h5F3759DF - {2'b0, a[30:1]};
+            vu_lane u_l (.a(A[l*32 +: 32]), .b(B[l*32 +: 32]), .op(op), .y(R[l*32 +: 32]));
         end
     endgenerate
 
@@ -158,25 +128,12 @@ module vu_v2 #(
                 6'd0: busy <= 1'b0;                              // HALT
                 6'd1: vr[vd] <= vmem[imm[7:0]];
                 6'd2: vmem[imm[7:0]] <= A;
-                6'd3: vr[vd] <= r_add;
-                6'd4: vr[vd] <= r_sub;
-                6'd5: vr[vd] <= r_mul;
-                6'd6: vr[vd] <= r_max;
-                6'd7: vr[vd] <= r_min;
+                // lane operations: each lane's result (vu_lane)
+                6'd3, 6'd4, 6'd5, 6'd6, 6'd7, 6'd11, 6'd12, 6'd13, 6'd14, 6'd15, 6'd16,
+                6'd17, 6'd18, 6'd19, 6'd20, 6'd21: vr[vd] <= R;
                 6'd8: vr[vd] <= {L{st[LV][0]}};
                 6'd9: vr[vd] <= {L{mt[LV][0]}};
                 6'd10: vr[vd] <= {L{cmem[imm[5:0]]}};
-                6'd11: vr[vd] <= r_floor;
-                6'd12: vr[vd] <= r_pow2;
-                6'd13: vr[vd] <= r_rcp;
-                6'd14: vr[vd] <= r_rsq;
-                6'd15: vr[vd] <= r_ex2;
-                6'd16: vr[vd] <= r_rcpf;
-                6'd17: vr[vd] <= r_add;              // with B = the constant
-                6'd18: vr[vd] <= r_sub;
-                6'd19: vr[vd] <= r_mul;
-                6'd20: vr[vd] <= r_max;
-                6'd21: vr[vd] <= r_min;
                 default: ;
             endcase
         end
@@ -250,4 +207,63 @@ module vu_sfu (
     endfunction
     assign ex2 = f_ex2(a);
     assign rcp = f_rcp(a);
+endmodule
+
+// vu_lane - one lane of the vector unit: every operation's result for the
+// lane's two numbers a and b, and the one this instruction asks for (op;
+// codes as vu_v2). A module of its own so the layout can lay out one lane
+// and repeat it.
+module vu_lane (
+    input  wire [31:0] a,
+    input  wire [31:0] b,
+    input  wire [5:0]  op,
+    output reg  [31:0] y
+);
+    wire [31:0] r_add, r_sub, r_mul, r_max, r_min, r_floor, r_pow2, r_rcp, r_rsq, r_ex2, r_rcpf;
+    vu_sfu u_sfu (.a(a), .ex2(r_ex2), .rcp(r_rcpf));
+    fp32_add u_add (.a(a), .b(b), .y(r_add));
+    fp32_add u_sub (.a(a), .b({~b[31], b[30:0]}), .y(r_sub));
+    fp32_mul u_mul (.a(a), .b(b), .y(r_mul));
+    // max / min of two FP32 numbers (no NaNs expected)
+    wire a_lt_b = (a[31] != b[31]) ? (a[31] && !(a[30:0] == 0 && b[30:0] == 0))
+                                   : (a[31] ? (a[30:0] > b[30:0]) : (a[30:0] < b[30:0]));
+    assign r_max = a_lt_b ? b : a;
+    assign r_min = a_lt_b ? a : b;
+    // floor: drop the fraction bits (towards zero), then subtract 1
+    // if the number was negative and had a fraction
+    wire [7:0]  ex = a[30:23];
+    wire [31:0] fmask = (ex >= 8'd150) ? 32'hFFFFFFFF :
+                        (ex < 8'd127)  ? 32'h80000000 :
+                        ~((32'h007FFFFF) >> (ex - 8'd127));
+    wire [31:0] tr = a & fmask;                       // truncated
+    wire        frac = (tr != a);
+    wire [31:0] tr_m1;
+    fp32_add u_fl (.a(tr), .b(32'hBF800000), .y(tr_m1));   // tr - 1
+    assign r_floor = (a[31] && frac) ? tr_m1 : tr;
+    // 2^n for a whole number n held as FP32, clamped to -126..127
+    wire [23:0] mm = {1'b1, a[22:0]};
+    wire [7:0]  k  = (ex < 8'd127) ? 8'd0 :
+                     (ex > 8'd133) ? 8'd200 : mm[23:16] >> (8'd134 - ex);
+    wire signed [9:0] n = a[31] ? -$signed({2'b0, k}) : $signed({2'b0, k});
+    wire signed [9:0] nc = (n > 10'sd127) ? 10'sd127 : (n < -10'sd126) ? -10'sd126 : n;
+    wire [9:0] be = nc + 10'sd127;
+    assign r_pow2 = {1'b0, be[7:0], 23'd0};
+    // first guesses for 1/x and 1/sqrt(x) (well-known integer tricks)
+    assign r_rcp = 32'h7EF311C3 - {1'b0, a[30:0]};
+    assign r_rsq = 32'h5F3759DF - {2'b0, a[30:1]};
+    always @(*)
+        case (op)
+            6'd3, 6'd17:  y = r_add;
+            6'd4, 6'd18:  y = r_sub;
+            6'd5, 6'd19:  y = r_mul;
+            6'd6, 6'd20:  y = r_max;
+            6'd7, 6'd21:  y = r_min;
+            6'd11: y = r_floor;
+            6'd12: y = r_pow2;
+            6'd13: y = r_rcp;
+            6'd14: y = r_rsq;
+            6'd15: y = r_ex2;
+            6'd16: y = r_rcpf;
+            default: y = 32'd0;
+        endcase
 endmodule
