@@ -54,6 +54,7 @@ yosys -p "read_verilog -I rtl $OUT/bb_engine.v $MEM/imb_*[0-9].v $RTL; \
   tee -o $OUT/mems_left.txt select -count t:\$mem_v2; \
   $KS \
   synth -top chip_tile -run fine:; \
+  tee -q -o $OUT/pre_map_stat.txt stat; write_rtlil $OUT/pre_map.il; \
   dfflibmap -liberty $SLIB; abc -liberty $SLIB -script tools/w2_abc.script; \
   setundef -zero; splitnets; opt_clean -purge; hilomap -singleton $TIE; \
   insbuf -buf $BUF; opt_clean; \

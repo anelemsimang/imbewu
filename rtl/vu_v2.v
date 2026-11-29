@@ -75,80 +75,18 @@ module vu_v2 #(
     wire [L*32-1:0] A = vr[va];
     wire [L*32-1:0] B = cop ? {L{cmem[imm[5:0]]}} : vr[vb];
 
-    `include "vu_v2_tables.vh"
-    // ---- 2^x (see ex2_bits in tools/vu_asm.py) --------------------------------
-    function [31:0] f_ex2;
-        input [31:0] a;
-        reg [7:0] E; reg [23:0] M; reg [31:0] mag; reg lost;
-        reg signed [33:0] X; reg signed [9:0] n; reg [23:0] fr;
-        reg [17:0] d; reg [63:0] t1, t2; reg [31:0] e2; reg [63:0] m;
-        integer sh;
-        begin
-            E = a[30:23];
-            if (E >= 8'd134) X = a[31] ? -(34'sd126 <<< 24) : (34'sd127 <<< 24);
-            else begin
-                M  = (E != 0) ? {1'b1, a[22:0]} : {1'b0, a[22:0]};
-                sh = (E != 0) ? E - 126 : -125;
-                if (sh >= 0) begin mag = M << sh; lost = 1'b0; end
-                else if (sh > -32) begin mag = M >> (-sh); lost = (M & ((32'd1 << (-sh)) - 1)) != 0; end
-                else begin mag = 0; lost = (M != 0); end
-                X = a[31] ? -$signed({2'b00, mag}) - (lost ? 34'sd1 : 34'sd0) : $signed({2'b00, mag});
-                if (X < -(34'sd126 <<< 24)) X = -(34'sd126 <<< 24);
-                if (X > (34'sd127 <<< 24))  X = 34'sd127 <<< 24;
-            end
-            n  = X >>> 24;
-            fr = X[23:0];
-            d  = fr[17:0];
-            t1 = ({46'd0, d} * EX2_L1) >> 26;
-            t2 = ((({46'd0, d} * d) >> 18) * EX2_L2) >> 32;
-            e2 = 32'd1 << 30;
-            e2 = e2 + t1[31:0] + t2[31:0];
-            m  = ({40'd0, ex2_t(fr[23:18])} * e2) >> 30;
-            if (m >= (64'd1 << 24)) begin m = m >> 1; n = n + 1; end
-            f_ex2 = {1'b0, n[7:0] + 8'd127, m[22:0]};
-        end
-    endfunction
-
-    // ---- 1/x (see rcp_bits in tools/vu_asm.py) --------------------------------
-    function [31:0] f_rcp;
-        input [31:0] a;
-        reg [23:0] M; reg [6:0] i; reg signed [17:0] dl; reg [95:0] c;
-        reg signed [63:0] p1, p2, R; reg [35:0] dd; reg signed [9:0] field; reg [63:0] m;
-        begin
-            if (a[30:23] == 8'd0)        f_rcp = {a[31], 8'hFF, 23'd0};
-            else if (a[30:23] == 8'hFF)  f_rcp = {a[31], 31'd0};
-            else begin
-                M  = {1'b1, a[22:0]};
-                i  = M[22:16];
-                dl = $signed({1'b0, M}) - $signed({1'b0, 24'd8388608 + ({17'd0, i} << 16) + 24'd32768});
-                c  = rcp_c(i);
-                p1 = ($signed({32'd0, c[63:32]}) * dl) >>> 23;
-                dd = (dl * dl) >> 23;
-                p2 = ($signed({32'd0, c[31:0]}) * $signed({28'd0, dd})) >>> 23;
-                R  = $signed({32'd0, c[95:64]}) - p1 + p2;
-                if (R >= (64'sd1 <<< 31)) begin field = 10'sd254 - $signed({2'b00, a[30:23]}); m = R >> 8; end
-                else                      begin field = 10'sd253 - $signed({2'b00, a[30:23]}); m = R >> 7; end
-                if (field <= 0) f_rcp = {a[31], 31'd0};
-                else            f_rcp = {a[31], field[7:0], m[22:0]};
-            end
-        end
-    endfunction
+    // the special functions (2^x and 1/x) are in vu_sfu below, one per lane
 
     assign vmem_rdata = vmem[vmem_addr];
 
     // ---- per-lane arithmetic ------------------------------------------------
     wire [L*32-1:0] r_add, r_sub, r_mul, r_max, r_min, r_floor, r_pow2, r_rcp, r_rsq;
-    reg  [L*32-1:0] r_ex2, r_rcpf;
-    integer sl;
-    always @(*)
-        for (sl = 0; sl < L; sl = sl + 1) begin
-            r_ex2[sl*32 +: 32]  = f_ex2(A[sl*32 +: 32]);
-            r_rcpf[sl*32 +: 32] = f_rcp(A[sl*32 +: 32]);
-        end
+    wire [L*32-1:0] r_ex2, r_rcpf;
     genvar l;
     generate
         for (l = 0; l < L; l = l + 1) begin : lane
             wire [31:0] a = A[l*32 +: 32], b = B[l*32 +: 32];
+            vu_sfu u_sfu (.a(a), .ex2(r_ex2[l*32 +: 32]), .rcp(r_rcpf[l*32 +: 32]));
             fp32_add u_add (.a(a), .b(b), .y(r_add[l*32 +: 32]));
             fp32_add u_sub (.a(a), .b({~b[31], b[30:0]}), .y(r_sub[l*32 +: 32]));
             fp32_mul u_mul (.a(a), .b(b), .y(r_mul[l*32 +: 32]));
@@ -243,4 +181,73 @@ module vu_v2 #(
             endcase
         end
     end
+endmodule
+
+// vu_sfu - one lane's special functions (2^x and 1/x), a module of its own so
+// that synthesis maps it once for all lanes; definitions as tools/vu_asm.py
+module vu_sfu (
+    input  wire [31:0] a,
+    output wire [31:0] ex2,
+    output wire [31:0] rcp
+);
+    `include "vu_v2_tables.vh"
+    // ---- 2^x (see ex2_bits in tools/vu_asm.py) --------------------------------
+    function [31:0] f_ex2;
+        input [31:0] a;
+        reg [7:0] E; reg [23:0] M; reg [31:0] mag; reg lost;
+        reg signed [33:0] X; reg signed [9:0] n; reg [23:0] fr;
+        reg [17:0] d; reg [63:0] t1, t2; reg [31:0] e2; reg [63:0] m;
+        integer sh;
+        begin
+            E = a[30:23];
+            if (E >= 8'd134) X = a[31] ? -(34'sd126 <<< 24) : (34'sd127 <<< 24);
+            else begin
+                M  = (E != 0) ? {1'b1, a[22:0]} : {1'b0, a[22:0]};
+                sh = (E != 0) ? E - 126 : -125;
+                if (sh >= 0) begin mag = M << sh; lost = 1'b0; end
+                else if (sh > -32) begin mag = M >> (-sh); lost = (M & ((32'd1 << (-sh)) - 1)) != 0; end
+                else begin mag = 0; lost = (M != 0); end
+                X = a[31] ? -$signed({2'b00, mag}) - (lost ? 34'sd1 : 34'sd0) : $signed({2'b00, mag});
+                if (X < -(34'sd126 <<< 24)) X = -(34'sd126 <<< 24);
+                if (X > (34'sd127 <<< 24))  X = 34'sd127 <<< 24;
+            end
+            n  = X >>> 24;
+            fr = X[23:0];
+            d  = fr[17:0];
+            t1 = ({46'd0, d} * EX2_L1) >> 26;
+            t2 = ((({46'd0, d} * d) >> 18) * EX2_L2) >> 32;
+            e2 = 32'd1 << 30;
+            e2 = e2 + t1[31:0] + t2[31:0];
+            m  = ({40'd0, ex2_t(fr[23:18])} * e2) >> 30;
+            if (m >= (64'd1 << 24)) begin m = m >> 1; n = n + 1; end
+            f_ex2 = {1'b0, n[7:0] + 8'd127, m[22:0]};
+        end
+    endfunction
+
+    // ---- 1/x (see rcp_bits in tools/vu_asm.py) --------------------------------
+    function [31:0] f_rcp;
+        input [31:0] a;
+        reg [23:0] M; reg [6:0] i; reg signed [17:0] dl; reg [95:0] c;
+        reg signed [63:0] p1, p2, R; reg [35:0] dd; reg signed [9:0] field; reg [63:0] m;
+        begin
+            if (a[30:23] == 8'd0)        f_rcp = {a[31], 8'hFF, 23'd0};
+            else if (a[30:23] == 8'hFF)  f_rcp = {a[31], 31'd0};
+            else begin
+                M  = {1'b1, a[22:0]};
+                i  = M[22:16];
+                dl = $signed({1'b0, M}) - $signed({1'b0, 24'd8388608 + ({17'd0, i} << 16) + 24'd32768});
+                c  = rcp_c(i);
+                p1 = ($signed({32'd0, c[63:32]}) * dl) >>> 23;
+                dd = (dl * dl) >> 23;
+                p2 = ($signed({32'd0, c[31:0]}) * $signed({28'd0, dd})) >>> 23;
+                R  = $signed({32'd0, c[95:64]}) - p1 + p2;
+                if (R >= (64'sd1 <<< 31)) begin field = 10'sd254 - $signed({2'b00, a[30:23]}); m = R >> 8; end
+                else                      begin field = 10'sd253 - $signed({2'b00, a[30:23]}); m = R >> 7; end
+                if (field <= 0) f_rcp = {a[31], 31'd0};
+                else            f_rcp = {a[31], field[7:0], m[22:0]};
+            end
+        end
+    endfunction
+    assign ex2 = f_ex2(a);
+    assign rcp = f_rcp(a);
 endmodule
