@@ -41,7 +41,7 @@ RTL="rtl/fp32_add_fx.v rtl/matmul_unit.v rtl/sram.v rtl/fp32_ops.v rtl/vu_v2.v r
 RTL=$(echo $RTL)            # one line: yosys ends a command at a line break
 yosys -p "read_verilog -I rtl $OUT/bb_engine.v $MEM/imb_*[0-9].v $RTL; \
   chparam -set N 32 -set SAW 9 -set DRAIN 1 chip_tile; hierarchy -top chip_tile; \
-  synth -top chip_tile -flatten -run :fine; \
+  synth -top chip_tile -flatten -noshare -run :fine; \
   techmap -map tools/w2_memmap.v t:\$mem_v2; \
   tee -o $OUT/mems_left.txt select -count t:\$mem_v2; \
   techmap -autoproc -map tools/w2_kogge_stone.v -map +/techmap.v; \
