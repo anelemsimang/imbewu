@@ -42,7 +42,14 @@
 // Every instruction takes one tick. Lane sums use a fixed pairwise tree
 // (lanes 0+1, 2+3, ... then pairs of those), so results are repeatable.
 module vu_v2 #(
-    parameter L = 4                 // lanes (a power of two)
+    parameter L = 4,                // lanes (a power of two)
+    // ticks per instruction: an instruction's inputs (registers, program
+    // counter) hold for MC ticks and its result is written on the last one,
+    // so the lane arithmetic (2^x, 1/x, the 5-level sum tree) has MC ticks
+    // to settle. Results are the same for any MC; the unit is MC times
+    // slower. 1 = one instruction per tick (as before); the chip tile uses
+    // more (D-033).
+    parameter MC = 1
 ) (
     input  wire          clk,
     input  wire          rst,
@@ -113,16 +120,22 @@ module vu_v2 #(
 
     // ---- the sequencer ------------------------------------------------------------
     integer z;
+    reg  [3:0] mc_n;                          // tick within the instruction
+    wire       last = (mc_n == MC - 1);
     always @(posedge clk) begin
         if (imem_we) imem[imem_addr] <= imem_data;
         if (cmem_we) cmem[cmem_addr] <= cmem_data;
         if (vmem_we && !busy) vmem[vmem_addr] <= vmem_wdata;
         if (rst) begin
-            busy <= 1'b0; pc <= 10'd0; ticks <= 16'd0;
+            busy <= 1'b0; pc <= 10'd0; ticks <= 16'd0; mc_n <= 4'd0;
         end else if (start && !busy) begin
-            busy <= 1'b1; pc <= 10'd0; ticks <= 16'd0;
+            busy <= 1'b1; pc <= 10'd0; ticks <= 16'd0; mc_n <= 4'd0;
+        end else if (busy && !last) begin
+            ticks <= ticks + 1'b1;
+            mc_n <= mc_n + 1'b1;
         end else if (busy) begin
             ticks <= ticks + 1'b1;
+            mc_n <= 4'd0;
             pc <= pc + 1'b1;
             case (op)
                 6'd0: busy <= 1'b0;                              // HALT

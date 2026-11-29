@@ -68,9 +68,11 @@ if [ $STAGE != route ]; then
 # TOP=v5_blk lays out one block of the hand-down engine (D-031; N is then
 # the cells in the block, GE)
 export TOP=${TOP:-matmul_unit}
-RTL="rtl/mx_mul.v rtl/fp32_add_fx.v rtl/pe_v5.v rtl/systolic_v5.v rtl/matmul_unit.v"
-PAR="-set N $N"; [ $TOP = v5_blk ] && PAR="-set GE $N"
-yosys -p "read_verilog $RTL; chparam $PAR $TOP; \
+# TOP=vu_lane lays out one lane of the vector unit (D-033): RTL names its
+# files; it has no settings and no clock (IN_DLY / OUT_DLY in w2_layout.tcl)
+RTL=${RTL:-"rtl/mx_mul.v rtl/fp32_add_fx.v rtl/pe_v5.v rtl/systolic_v5.v rtl/matmul_unit.v"}
+PAR="-set N $N"; [ $TOP = v5_blk ] && PAR="-set GE $N"; [ $TOP = vu_lane ] && PAR=""
+yosys -p "read_verilog -I rtl $RTL; ${PAR:+chparam $PAR $TOP;} hierarchy -top $TOP; \
   synth -top $TOP -flatten -run :fine; techmap -autoproc -map tools/w2_kogge_stone.v -map +/techmap.v; \
   synth -top $TOP -flatten -run fine:; \
   dfflibmap -liberty $SLIB; abc -liberty $SLIB -script tools/w2_abc.script; \

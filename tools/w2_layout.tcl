@@ -17,10 +17,24 @@ link_design $TOP
 
 # Timing constraints: one clock; memories and the C write port outside the
 # unit are given 20% of the clock period each side.
-create_clock -name clk -period [expr $PERIOD * $W2_TU] [get_ports clk]
+# A block with no clock (all logic, e.g. a vector-unit lane, vu_lane) is
+# timed from its inputs to its outputs against a virtual clock: PERIOD is
+# its budget, IN_DLY / OUT_DLY (ns) what the registers around it take.
+set HAS_CLK [llength [get_ports -quiet clk]]
+if {$HAS_CLK} {
+  create_clock -name clk -period [expr $PERIOD * $W2_TU] [get_ports clk]
+  set ins [delete_from_list [all_inputs] [get_ports clk]]
+} else {
+  create_clock -name clk -period [expr $PERIOD * $W2_TU]
+  set ins [all_inputs]
+}
 set_clock_uncertainty [expr $W2_UNC * $W2_TU] [get_clocks clk]
-set ins [delete_from_list [all_inputs] [get_ports clk]]
-if {[info exists ::env(PINS)]} {
+if {!$HAS_CLK} {
+  set ind  [expr {[info exists ::env(IN_DLY)]  ? $::env(IN_DLY)  : 0.0}]
+  set outd [expr {[info exists ::env(OUT_DLY)] ? $::env(OUT_DLY) : 0.0}]
+  set_input_delay  [expr $ind * $W2_TU] -clock clk $ins
+  set_output_delay [expr $outd * $W2_TU] -clock clk [all_outputs]
+} elseif {[info exists ::env(PINS)]} {
   # A block of a grid (D-031): every input comes from a flip-flop in an
   # identical neighbour, every output goes to one. Their clock arrives
   # BLK_LAT after the ideal edge, like this block's own (0.18-0.23 ns in
@@ -82,11 +96,13 @@ estimate_parasitics -placement
 repair_design
 detailed_placement
 
-# Clock tree
-clock_tree_synthesis -root_buf $W2_CTS_ROOT -buf_list $W2_CTS_BUFS -sink_clustering_enable
-set_propagated_clock [all_clocks]
-estimate_parasitics -placement
-repair_clock_nets
+# Clock tree (none for a block without a clock)
+if {$HAS_CLK} {
+  clock_tree_synthesis -root_buf $W2_CTS_ROOT -buf_list $W2_CTS_BUFS -sink_clustering_enable
+  set_propagated_clock [all_clocks]
+  estimate_parasitics -placement
+  repair_clock_nets
+}
 repair_timing -setup -hold -hold_margin [expr $W2_HOLDM * $W2_TU]
 detailed_placement
 check_placement -verbose

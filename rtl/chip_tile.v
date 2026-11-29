@@ -7,12 +7,15 @@
 // to edge make a chip: everything a tile needs (its work, its program, the
 // answers it reads) arrives over the network.
 // DRAIN = 1 uses the engine as laid out (results handed down, D-031).
+// VUMC = 4: each vector-unit instruction takes 4 ticks (same results).
 module chip_tile #(
     parameter N   = 4,
     parameter G   = 16,
     parameter SAW = 10,
     parameter EAW = 20,
     parameter DRAIN = 1,
+    parameter VUMC = 4,          // ticks per vector-unit instruction: its
+                                 // lanes take about 3.4 ns (vu_v2.v MC)
     parameter XW  = 5, YW = 5, TW = 7, CAW = 26, D = 4
 ) (
     input  wire               clk,
@@ -50,7 +53,7 @@ module chip_tile #(
     wire [5:0] vc_a; wire [31:0] vc_d;
     wire [7:0] vv_a; wire [N*32-1:0] vv_d;
     wire [31:0] t_busy, t_eng, t_post;
-    tile_v4 #(.N(N), .G(G), .SAW(SAW), .EAW(EAW), .DRAIN(DRAIN)) u_tile (
+    tile_v4 #(.N(N), .G(G), .SAW(SAW), .EAW(EAW), .DRAIN(DRAIN), .VUMC(VUMC)) u_tile (
         .clk(clk), .rst(rst), .cmd_we(cmd_we), .cmd_idx(cmd_idx), .cmd_data(cmd_data),
         .n_cmds(n_cmds), .start(start), .busy(busy), .done(done),
         .mem_req(mem_req), .mem_we(mem_we), .mem_addr(mem_addr), .mem_wdata(mem_wdata),
