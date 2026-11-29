@@ -70,12 +70,14 @@ if [ $STAGE != route ]; then
 export TOP=${TOP:-matmul_unit}
 # TOP=vu_lane lays out one lane of the vector unit (D-033): RTL names its
 # files; it has no settings and no clock (IN_DLY / OUT_DLY in w2_layout.tcl)
+# ABC: the mapping script; a block with no flip-flops uses tools/w2_abc_comb.script
+# (the default script's equivalence passes ran over 2 hours on the lane)
 RTL=${RTL:-"rtl/mx_mul.v rtl/fp32_add_fx.v rtl/pe_v5.v rtl/systolic_v5.v rtl/matmul_unit.v"}
 PAR="-set N $N"; [ $TOP = v5_blk ] && PAR="-set GE $N"; [ $TOP = vu_lane ] && PAR=""
 yosys -p "read_verilog -I rtl $RTL; ${PAR:+chparam $PAR $TOP;} hierarchy -top $TOP; \
   synth -top $TOP -flatten -run :fine; techmap -autoproc -map tools/w2_kogge_stone.v -map +/techmap.v; \
   synth -top $TOP -flatten -run fine:; \
-  dfflibmap -liberty $SLIB; abc -liberty $SLIB -script tools/w2_abc.script; \
+  dfflibmap -liberty $SLIB; abc -liberty $SLIB -script ${ABC:-tools/w2_abc.script}; \
   setundef -zero; splitnets; opt_clean -purge; \
   hilomap -singleton $TIE; \
   insbuf -buf $BUF; opt_clean; read_liberty -lib $LIB; check -assert; \

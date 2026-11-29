@@ -1,0 +1,9 @@
+strash
+&get -n
+&dch -f
+&nf -D 3500
+&put
+buffer
+upsize -D 3500
+dnsize -D 3500
+stime -p
