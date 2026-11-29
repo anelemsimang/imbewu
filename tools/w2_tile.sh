@@ -47,7 +47,9 @@ EOF
 RTL="rtl/fp32_add_fx.v rtl/matmul_unit.v rtl/sram.v rtl/fp32_ops.v rtl/vu_v2.v rtl/mx_quant.v rtl/tile_v4.v
      rtl/tile_ni.v rtl/noc_router.v rtl/noc_router_vc.v rtl/node_routers.v rtl/chip_tile.v"
 RTL=$(echo $RTL)            # one line: yosys ends a command at a line break
-yosys -p "read_verilog -I rtl $OUT/bb_engine.v $MEM/imb_*[0-9].v $RTL; \
+STUBS=$(ls $MEM/imb_*.v | grep -v _sim.v)      # the blocks as black boxes
+STUBS=$(echo $STUBS)
+yosys -p "read_verilog -I rtl $OUT/bb_engine.v $STUBS $RTL; \
   chparam -set N 32 -set SAW 9 -set DRAIN 1 chip_tile; hierarchy -top chip_tile; \
   synth -top chip_tile -noshare -run :fine; \
   techmap -autoproc -map tools/w2_memmap.v t:\$mem_v2; \
