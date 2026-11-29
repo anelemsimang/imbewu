@@ -5,15 +5,15 @@
 #   right:  the 32 lanes, 4 rows of 8, pins on their bottom edges; the
 #           channels under each row carry the lanes' inputs and results
 #   the rest (registers, sum and max trees, sequencer) placed in the gaps
-# Timing: one 1.2 ns clock; an instruction's inputs hold for MC = 4 ticks
+# Timing: one 1.2 ns clock; an instruction's inputs hold for MC = 5 ticks
 # (vu_v2.v), so every path that starts at what an instruction reads (the
-# vector registers, the constants, the program memory's output) has 4 ticks.
+# vector registers, the constants, the program memory's output) has 5 ticks.
 # Paths through the trees across the lanes (lane sum and max) have
 # MCR = 20. The sequencer's own paths (tick counter, "last tick") have one.
 set P      $::env(PLATFORM)
 set OUT    $::env(OUT)
 set PERIOD $::env(PERIOD)
-set MC     [expr {[info exists ::env(MC)] ? $::env(MC) : 4}]
+set MC     [expr {[info exists ::env(MC)] ? $::env(MC) : 5}]
 set MCR    [expr {[info exists ::env(MCR)] ? $::env(MCR) : 20}]
 source tools/w2_pdk.tcl
 source tools/w2_reports.tcl
@@ -32,12 +32,16 @@ proc vu_constraints {clkname} {
   set_load $W2_LOAD [all_outputs]
   set_false_path -from [get_ports rst]
   # what an instruction reads: the start points behind the lanes' inputs
-  set lp [get_pins -hierarchical {lane*u_l/a* lane*u_l/b* lane*u_l/op*}]
+  # (all of each lane's inputs: a name pattern over the pins misses some)
+  set lp [get_pins -of_objects [get_cells lane*] -filter "direction == input"]
   set sp [get_fanin -to $lp -startpoints_only -only_cells -flat]
   set_multicycle_path -setup $MC -from $sp
   set_multicycle_path -hold [expr {$MC - 1}] -from $sp
   # through the trees across the lanes (lane sum, lane max): MCR ticks
-  set tp [get_pins -hierarchical {lev*u_s/y* lev*u_m/m*}]
+  # (the layout tool flattens the parts: every tree path passes through a
+  # cell of the last level's adder or comparator, lev[5].node[0] for 32 lanes)
+  set lv [expr {int(log(32) / log(2) + 0.5)}]
+  set tp [get_pins -of_objects [get_cells "lev?${lv}?.node?0?.u_?/*"] -filter "direction == output"]
   set_multicycle_path -setup $MCR -from $sp -through $tp
   set_multicycle_path -hold [expr {$MCR - 1}] -from $sp -through $tp
   puts "Tree pins with $MCR ticks: [llength $tp]"

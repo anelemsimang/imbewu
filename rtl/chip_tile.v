@@ -7,7 +7,7 @@
 // to edge make a chip: everything a tile needs (its work, its program, the
 // answers it reads) arrives over the network.
 // DRAIN = 1 uses the engine as laid out (results handed down, D-031).
-// VUMC = 4: each vector-unit instruction takes 4 ticks, a lane sum or max
+// VUMC = 5: each vector-unit instruction takes 5 ticks, a lane sum or max
 // VUMCR = 20 (same results).
 module chip_tile #(
     parameter N   = 4,
@@ -15,8 +15,9 @@ module chip_tile #(
     parameter SAW = 10,
     parameter EAW = 20,
     parameter DRAIN = 1,
-    parameter VUMC = 4,          // ticks per vector-unit instruction: its
-                                 // lanes take about 3.4 ns (vu_v2.v MC)
+    parameter VUMC = 5,          // ticks per vector-unit instruction: a lane
+                                 // takes 4.0 ns laid out, plus about 1.2 ns of
+                                 // wires across the unit (vu_v2.v MC)
     parameter VUMCR = 20,        // ticks for a lane sum / lane max: the sum
                                  // tree takes about 20 ns laid out (MCR)
     parameter XW  = 5, YW = 5, TW = 7, CAW = 26, D = 4
