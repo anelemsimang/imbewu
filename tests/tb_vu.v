@@ -16,7 +16,13 @@ module tb_vu;
 `ifdef GATE
     vu_v2 dut (                       // gate-level netlist: settings fixed at synthesis
 `elsif VU_V2
-    vu_v2 #(.L(L)) dut (
+`ifndef VU_MC
+`define VU_MC 1
+`endif
+`ifndef VU_MCR
+`define VU_MCR `VU_MC
+`endif
+    vu_v2 #(.L(L), .MC(`VU_MC), .MCR(`VU_MCR)) dut (
 `else
     vu_v1 #(.L(L)) dut (
 `endif

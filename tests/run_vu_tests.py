@@ -18,6 +18,9 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.join(ROOT, "build", "vu")
 VU_RTL = os.environ.get("IMBEWU_VU", "rtl/vu_v1.v")
 VU2_RTL = os.environ.get("IMBEWU_VU2", "rtl/vu_v2.v")
+# IMBEWU_VU_MC="4 20": ticks per instruction and per lane sum / max (vu_v2.v MC, MCR)
+VU_MC = os.environ.get("IMBEWU_VU_MC", "").split()
+VU_DEF = ([f"-DVU_MC={VU_MC[0]}"] if VU_MC else []) + ([f"-DVU_MCR={VU_MC[1]}"] if len(VU_MC) > 1 else [])
 
 
 def run(L, W, name, trials, rng, sim, ver=1, tag="v1"):
@@ -76,7 +79,7 @@ def main():
             ok &= run(L, W, name, 4, rng, sim)
         # version 2: old programs (must behave exactly as before) and new ones
         sim2 = os.path.join(OUT, f"tb_vu2_{L}")
-        subprocess.run(["iverilog", "-g2012", f"-DLANES={L}", "-DVU_V2", "-I", os.path.join(ROOT, "rtl"), "-o", sim2] +
+        subprocess.run(["iverilog", "-g2012", f"-DLANES={L}", "-DVU_V2"] + VU_DEF + ["-I", os.path.join(ROOT, "rtl"), "-o", sim2] +
                        [os.path.join(ROOT, f) for f in ("rtl/fp32_add_fx.v", "rtl/fp32_ops.v", VU2_RTL, "tests/tb_vu.v")],
                        check=True)
         for name in ("softmax", "rmsnorm", "silu"):

@@ -23,7 +23,13 @@ module tb_tile_v4;
 `ifdef GATE
     tile_v4 dut (                     // gate-level netlist: settings fixed at synthesis
 `else
-    tile_v4 #(.N(N)) dut (
+`ifndef VU_MC
+`define VU_MC 1
+`endif
+`ifndef VU_MCR
+`define VU_MCR `VU_MC
+`endif
+    tile_v4 #(.N(N), .VUMC(`VU_MC), .VUMCR(`VU_MCR)) dut (
 `endif
        
        .clk(clk), .rst(rst), .cmd_we(cmd_we), .cmd_idx(cmd_idx),

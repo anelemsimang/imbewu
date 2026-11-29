@@ -49,7 +49,11 @@ module vu_v2 #(
     // to settle. Results are the same for any MC; the unit is MC times
     // slower. 1 = one instruction per tick (as before); the chip tile uses
     // more (D-033).
-    parameter MC = 1
+    parameter MC = 1,
+    // ticks for the two instructions that use the trees across the lanes
+    // (8 lane sum: five FP32 additions one after another; 9 lane max): in
+    // the layout the sum tree alone takes about 20 ns
+    parameter MCR = MC
 ) (
     input  wire          clk,
     input  wire          rst,
@@ -110,32 +114,30 @@ module vu_v2 #(
         for (t = 1; t <= LV; t = t + 1) begin : lev
             for (q = 0; q < (L >> t); q = q + 1) begin : node
                 fp32_add u_s (.a(st[t-1][2*q]), .b(st[t-1][2*q+1]), .y(st[t][q]));
-                wire [31:0] x = mt[t-1][2*q], y = mt[t-1][2*q+1];
-                wire x_lt_y = (x[31] != y[31]) ? (x[31] && !(x[30:0] == 0 && y[30:0] == 0))
-                                               : (x[31] ? (x[30:0] > y[30:0]) : (x[30:0] < y[30:0]));
-                assign mt[t][q] = x_lt_y ? y : x;
+                vu_max2 u_m (.x(mt[t-1][2*q]), .y(mt[t-1][2*q+1]), .m(mt[t][q]));
             end
         end
     endgenerate
 
     // ---- the sequencer ------------------------------------------------------------
     integer z;
-    reg  [3:0] mc_n;                          // tick within the instruction
-    wire       last = (mc_n == MC - 1);
+    reg  [5:0] mc_n;                          // tick within the instruction
+    wire       red  = (op == 6'd8 || op == 6'd9);
+    wire       last = red ? (mc_n == MCR - 1) : (mc_n == MC - 1);
     always @(posedge clk) begin
         if (imem_we) imem[imem_addr] <= imem_data;
         if (cmem_we) cmem[cmem_addr] <= cmem_data;
         if (vmem_we && !busy) vmem[vmem_addr] <= vmem_wdata;
         if (rst) begin
-            busy <= 1'b0; pc <= 10'd0; ticks <= 16'd0; mc_n <= 4'd0;
+            busy <= 1'b0; pc <= 10'd0; ticks <= 16'd0; mc_n <= 6'd0;
         end else if (start && !busy) begin
-            busy <= 1'b1; pc <= 10'd0; ticks <= 16'd0; mc_n <= 4'd0;
+            busy <= 1'b1; pc <= 10'd0; ticks <= 16'd0; mc_n <= 6'd0;
         end else if (busy && !last) begin
             ticks <= ticks + 1'b1;
             mc_n <= mc_n + 1'b1;
         end else if (busy) begin
             ticks <= ticks + 1'b1;
-            mc_n <= 4'd0;
+            mc_n <= 6'd0;
             pc <= pc + 1'b1;
             case (op)
                 6'd0: busy <= 1'b0;                              // HALT
@@ -151,6 +153,17 @@ module vu_v2 #(
             endcase
         end
     end
+endmodule
+
+// vu_max2 - the larger of two FP32 values (a node of the lane max tree)
+module vu_max2 (
+    input  wire [31:0] x,
+    input  wire [31:0] y,
+    output wire [31:0] m
+);
+    wire x_lt_y = (x[31] != y[31]) ? (x[31] && !(x[30:0] == 0 && y[30:0] == 0))
+                                   : (x[31] ? (x[30:0] > y[30:0]) : (x[30:0] < y[30:0]));
+    assign m = x_lt_y ? y : x;
 endmodule
 
 // vu_sfu - one lane's special functions (2^x and 1/x), a module of its own so

@@ -15,7 +15,9 @@ run() {   # N program format version
   echo "[$1 $2 v$4 -> $3, 1 request per $every ticks] $(echo "$log" | grep -E '^TILE_V4' | sed 's/^TILE_V4 //' | tr '\n' ' ')"
   echo "$log" | grep -q '^PASS' || { echo "$log" | grep -E 'MISMATCH|TIMEOUT'; echo "FAIL: N=$1 $2 $3 v$4"; exit 1; }
 }
-for N in 4 8; do iverilog -g2012 -I rtl -DGRID_N=$N -o $OUT/tb$N $RTL; done
+# VU_MC="4 20": the vector unit's ticks per instruction and per lane sum / max
+set -- $VU_MC; DEF=${1:+-DVU_MC=$1}${2:+ -DVU_MCR=$2}
+for N in 4 8; do iverilog -g2012 -I rtl -DGRID_N=$N $DEF -o $OUT/tb$N $RTL; done
 for prog in silu softmax rmsnorm; do
   for f in mxint8 mxfp8 mxfp4; do run 4 $prog $f 2; done
   run 4 $prog mxfp8 1

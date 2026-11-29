@@ -8,11 +8,13 @@
 # Timing: one 1.2 ns clock; an instruction's inputs hold for MC = 4 ticks
 # (vu_v2.v), so every path that starts at what an instruction reads (the
 # vector registers, the constants, the program memory's output) has 4 ticks.
-# The sequencer's own paths (tick counter, "last tick") have one.
+# Paths through the trees across the lanes (lane sum and max) have
+# MCR = 20. The sequencer's own paths (tick counter, "last tick") have one.
 set P      $::env(PLATFORM)
 set OUT    $::env(OUT)
 set PERIOD $::env(PERIOD)
 set MC     [expr {[info exists ::env(MC)] ? $::env(MC) : 4}]
+set MCR    [expr {[info exists ::env(MCR)] ? $::env(MCR) : 20}]
 source tools/w2_pdk.tcl
 source tools/w2_reports.tcl
 set_thread_count [exec nproc]
@@ -22,7 +24,7 @@ read_verilog $OUT/synth.v
 link_design vu_v2
 
 proc vu_constraints {clkname} {
-  global PERIOD W2_TU W2_UNC W2_DRIVER W2_LOAD MC
+  global PERIOD W2_TU W2_UNC W2_DRIVER W2_LOAD MC MCR
   set ins [delete_from_list [all_inputs] [get_ports clk]]
   set_input_delay  [expr 0.2 * $PERIOD * $W2_TU] -clock $clkname $ins
   set_output_delay [expr 0.2 * $PERIOD * $W2_TU] -clock $clkname [all_outputs]
@@ -34,6 +36,11 @@ proc vu_constraints {clkname} {
   set sp [get_fanin -to $lp -startpoints_only -only_cells -flat]
   set_multicycle_path -setup $MC -from $sp
   set_multicycle_path -hold [expr {$MC - 1}] -from $sp
+  # through the trees across the lanes (lane sum, lane max): MCR ticks
+  set tp [get_pins -hierarchical {lev*u_s/y* lev*u_m/m*}]
+  set_multicycle_path -setup $MCR -from $sp -through $tp
+  set_multicycle_path -hold [expr {$MCR - 1}] -from $sp -through $tp
+  puts "Tree pins with $MCR ticks: [llength $tp]"
   return [llength $sp]
 }
 

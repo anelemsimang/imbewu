@@ -7,7 +7,9 @@
 # Synthesised with its hierarchy kept and standard adders (flattened, it
 # needs more than 15 GB, as the tile did).
 # MC = 4: each instruction takes 4 ticks, so the lane has 4 ticks (4.8 ns
-# at 1.2 ns) from the registers to the registers.
+# at 1.2 ns) from the registers to the registers; MCR = 20 for a lane sum
+# or max (their trees take about 20 ns).
+export MC=${MC:-4} MCR=${MCR:-20}
 # Usage: [STAGE=synth|place|route|all] tools/w2_vu.sh LANE_LABEL [PERIOD] [LABEL]
 set -e
 STAGE=${STAGE:-all}
@@ -30,7 +32,7 @@ export MACROS=$L
 if [ $STAGE = synth ] || [ $STAGE = all ] || [ $STAGE = place ]; then
 STUBS=$(echo $(ls $MEM/imb_*.v | grep -v _sim.v))
 yosys -p "read_verilog -I rtl $STUBS rtl/fp32_add_fx.v rtl/fp32_ops.v rtl/vu_v2.v; \
-  chparam -set L 32 -set MC 4 vu_v2; hierarchy -top vu_v2; rename -top vu_v2; blackbox vu_lane; \
+  chparam -set L 32 -set MC ${MC:-4} -set MCR ${MCR:-20} vu_v2; hierarchy -top vu_v2; rename -top vu_v2; blackbox vu_lane; \
   synth -top vu_v2 -noshare -run :fine; \
   techmap -autoproc -map tools/w2_memmap.v t:\$mem_v2; \
   tee -o $OUT/mems_left.txt select -count t:\$mem_v2; \
