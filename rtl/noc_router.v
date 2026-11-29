@@ -90,12 +90,14 @@ module noc_router #(
             // round robin: first requester after the one served last
             reg [2:0] pick;
             reg       any;
-            integer k, c;
+            reg [3:0] c;                       // (last + k) mod 5, kept narrow (last <= 4)
+            integer k;
             always @(*) begin
                 pick = 3'd0; any = 1'b0;
                 for (k = 5; k >= 1; k = k - 1) begin
-                    c = (last[o] + k) % 5;
-                    if (req[c]) begin pick = c; any = 1'b1; end
+                    c = last[o] + k;
+                    if (c >= 5) c = c - 5;
+                    if (req[c[2:0]]) begin pick = c[2:0]; any = 1'b1; end
                 end
             end
             assign send[o] = any && (cred[o] != 0);
