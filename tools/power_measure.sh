@@ -56,7 +56,11 @@ power() {   # VCD -> report
   rm -f $1
 }
 run() {     # set row: check the whole recording, then measure the steady part
-  local s=$1 r=$2 in=$B/rtl/${1}_r${2}_in.hex out=$B/rtl/${1}_r${2}_out.hex
+  local s=$1 r=$2 in=$B/rtl/${1}_r${2}_in0.hex out=$B/rtl/${1}_r${2}_out.hex
+  # before the engine's reset reaches every register, some recorded inputs
+  # are unknown; real wires are 0 or 1, so they are replayed as 0 (otherwise
+  # the gates keep the unknown in registers that are never reset)
+  tr 'xX' '00' < $B/rtl/${1}_r${2}_in.hex > $in
   local n=$(wc -l < $in) nb=$((16#$(head -1 $B/vec/${1}_meta.hex)))
   vvp -n $B/tb_gate +IN=$in +OUT=$out +TICKS=$n > $B/rpt/${s}_r${r}.check 2>&1
   vvp -n $B/tb_gate +IN=$in +OUT=$out +TICKS=$((nb + 4)) +FROM=100 +VCD=$B/${s}_r$r.vcd > /dev/null 2>&1
@@ -68,8 +72,8 @@ for s in $SETS; do
 done
 wait
 # 5. idle: the row-15 block after the engine has finished, 400 ticks
-in=$B/rtl/qwen_fp8_r15_in.hex
-vvp -n $B/tb_gate +IN=$in +OUT=${in/_in/_out} +TICKS=$(wc -l < $in) +IDLE=400 +VCD=$B/idle.vcd > /dev/null 2>&1
+in=$B/rtl/qwen_fp8_r15_in0.hex
+vvp -n $B/tb_gate +IN=$in +OUT=${in/_in0/_out} +TICKS=$(wc -l < $in) +IDLE=400 +VCD=$B/idle.vcd > /dev/null 2>&1
 power $B/idle.vcd $B/rpt/idle_r15.rpt
 grep -h "gate netlist" $B/rpt/*.check
 ! grep -l FAIL $B/rpt/*.check
