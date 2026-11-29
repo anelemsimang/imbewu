@@ -2149,3 +2149,49 @@ corner is checked the same way), or VUMC = 5 covers it. The 4 routing
 violations are to be cleared before any real tape-out.
 
 Score unchanged at 0.0087.
+
+### The vector unit from 32 lanes (2026-11-29)
+
+`tools/w2_vu.sh lane_asap7_p48` lays out the vector unit (`vu_v2`, 32
+lanes) from 32 copies of the finished lane, with its vector memory
+(256 x 1024 bits, read in the same tick) and program memory as stand-in
+memory blocks, and its own logic (registers, sum and max trees across
+the lanes, sequencer: 296,000 cells) in the kit's gates. Floorplan:
+memories on the left, lanes in 4 rows of 8, 963 x 460 um (0.44 mm^2).
+
+The first placement showed that one tick count for every instruction
+does not fit: the sum tree across the lanes (five FP32 additions one
+after another, with wires across the unit) takes about 20 ns. So:
+
+| Instruction | Ticks | Time at 1.2 ns |
+|---|---|---|
+| Lane operations, loads, stores (`MC`) | 5 | 6 ns |
+| Lane sum, lane max (`MCR`) | 20 | 24 ns |
+
+Four ticks were 0.48 ns short: a lane takes 4.0 ns laid out, and the
+wires in and out across the unit about 1.2 ns more. Results do not
+change with the tick counts. Tests with 5 / 20 all pass (vector unit,
+tile, 4x4 chip with 0 errors). The chip's jobs barely move, because
+they wait on memory: SiLU 16,148 ticks, RMSNorm 16,408, softmax 16,673
+(16,317 / 15,876 / 16,581 at 1 tick each). The tile on its own is
+slower: RMSNorm at 8x8 is busy 8,401 ticks (4,385 at 4 ticks).
+
+Two faults in the layout's timing rules were found and fixed on the way:
+a name pattern over the lane pins found only 1,568 of the 2,240 lane
+inputs, and the 20-tick rule for the trees matched nothing, because the
+layout tool flattens the parts (it now names the cells of the trees'
+last level).
+
+Placement and global routing (40 minutes, about 3 GB):
+
+| | Vector unit |
+|---|---|
+| Worst setup slack, estimated wires | -0.028 ns (achievable 814 MHz against 833) |
+| Worst hold slack | +0.021 ns |
+| Area | 0.44 mm^2 (of which 32 lanes 0.25, memories 0.05) |
+
+Of the unit's own 296,000 cells, about 220,000 are the sum tree (31
+FP32 adders). It is the first place to save area: one adder used five
+times over 20 ticks would do the same work.
+
+Score unchanged at 0.0087.
