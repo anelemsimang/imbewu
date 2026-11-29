@@ -28,6 +28,10 @@ for m in $MEMS; do python3 tools/w2_mem.py $MEM ${m//:/ } > /dev/null; done
 # needs more than 15 GB for the whole tile, so by default the tile uses the
 # standard adders
 [ "${KS:-0}" = 1 ] && KS="techmap -autoproc -map tools/w2_kogge_stone.v -map +/techmap.v;" || KS=""
+# The tile is synthesised with its hierarchy kept: each distinct part (one
+# vector-unit lane, one router, ...) is mapped once however many copies
+# there are. Flattened, the mapping needs more than 15 GB. OpenROAD joins
+# the parts when it reads the netlist.
 if [ $STAGE = synth ]; then
 cat > $OUT/bb_engine.v <<'EOF'
 // the laid-out engine (D-031), a finished part for the tile's synthesis
@@ -45,15 +49,15 @@ RTL="rtl/fp32_add_fx.v rtl/matmul_unit.v rtl/sram.v rtl/fp32_ops.v rtl/vu_v2.v r
 RTL=$(echo $RTL)            # one line: yosys ends a command at a line break
 yosys -p "read_verilog -I rtl $OUT/bb_engine.v $MEM/imb_*[0-9].v $RTL; \
   chparam -set N 32 -set SAW 9 -set DRAIN 1 chip_tile; hierarchy -top chip_tile; \
-  synth -top chip_tile -flatten -noshare -run :fine; \
+  synth -top chip_tile -noshare -run :fine; \
   techmap -map tools/w2_memmap.v t:\$mem_v2; \
   tee -o $OUT/mems_left.txt select -count t:\$mem_v2; \
   $KS \
-  synth -top chip_tile -flatten -run fine:; \
+  synth -top chip_tile -run fine:; \
   dfflibmap -liberty $SLIB; abc -liberty $SLIB -script tools/w2_abc.script; \
   setundef -zero; splitnets; opt_clean -purge; hilomap -singleton $TIE; \
   insbuf -buf $BUF; opt_clean; \
-  tee -o $OUT/synth_stat.txt stat -liberty $LIB; \
+  tee -o $OUT/synth_stat.txt stat -top chip_tile -liberty $LIB; \
   write_verilog -noattr -noexpr -nohex -nodec $OUT/synth_raw.v" > $OUT/synth.log 2>&1 \
   || { tail -20 $OUT/synth.log; exit 1; }
 # the engine's module name as its layout knows it
