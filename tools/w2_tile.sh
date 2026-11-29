@@ -24,6 +24,10 @@ MEMS="imb_sram_1024x1024:1024:1024:s imb_sram_1024x256:1024:256:s imb_sram_1088x
       imb_rf_256x1024:256:1024:as"
 for m in $MEMS; do python3 tools/w2_mem.py $MEM ${m//:/ } > /dev/null; done
 
+# KS=1: fast (Kogge-Stone) adders as in the engine; mapping them all at once
+# needs more than 15 GB for the whole tile, so by default the tile uses the
+# standard adders
+[ "${KS:-0}" = 1 ] && KS="techmap -autoproc -map tools/w2_kogge_stone.v -map +/techmap.v;" || KS=""
 if [ $STAGE = synth ]; then
 cat > $OUT/bb_engine.v <<'EOF'
 // the laid-out engine (D-031), a finished part for the tile's synthesis
@@ -44,7 +48,7 @@ yosys -p "read_verilog -I rtl $OUT/bb_engine.v $MEM/imb_*[0-9].v $RTL; \
   synth -top chip_tile -flatten -noshare -run :fine; \
   techmap -map tools/w2_memmap.v t:\$mem_v2; \
   tee -o $OUT/mems_left.txt select -count t:\$mem_v2; \
-  techmap -autoproc -map tools/w2_kogge_stone.v -map +/techmap.v; \
+  $KS \
   synth -top chip_tile -flatten -run fine:; \
   dfflibmap -liberty $SLIB; abc -liberty $SLIB -script tools/w2_abc.script; \
   setundef -zero; splitnets; opt_clean -purge; hilomap -singleton $TIE; \
