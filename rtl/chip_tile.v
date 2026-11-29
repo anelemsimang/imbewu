@@ -7,8 +7,8 @@
 // to edge make a chip: everything a tile needs (its work, its program, the
 // answers it reads) arrives over the network.
 // DRAIN = 1 uses the engine as laid out (results handed down, D-031).
-// VUMC = 5: each vector-unit instruction takes 5 ticks, a lane sum or max
-// VUMCR = 20 (same results).
+// VUMC = 5: each vector-unit instruction takes 5 ticks, a lane max
+// VUMCR = 20, a lane sum 5 passes of VUSPT = 4 (same results).
 module chip_tile #(
     parameter N   = 4,
     parameter G   = 16,
@@ -18,8 +18,9 @@ module chip_tile #(
     parameter VUMC = 5,          // ticks per vector-unit instruction: a lane
                                  // takes 4.0 ns laid out, plus about 1.2 ns of
                                  // wires across the unit (vu_v2.v MC)
-    parameter VUMCR = 20,        // ticks for a lane sum / lane max: the sum
-                                 // tree takes about 20 ns laid out (MCR)
+    parameter VUMCR = 20,        // ticks for a lane max (MCR)
+    parameter VUSPT = 4,         // ticks per pass of a lane sum: 16 adders
+                                 // used 5 times, 20 ticks in all (SPT)
     parameter XW  = 5, YW = 5, TW = 7, CAW = 26, D = 4
 ) (
     input  wire               clk,
@@ -57,7 +58,7 @@ module chip_tile #(
     wire [5:0] vc_a; wire [31:0] vc_d;
     wire [7:0] vv_a; wire [N*32-1:0] vv_d;
     wire [31:0] t_busy, t_eng, t_post;
-    tile_v4 #(.N(N), .G(G), .SAW(SAW), .EAW(EAW), .DRAIN(DRAIN), .VUMC(VUMC), .VUMCR(VUMCR)) u_tile (
+    tile_v4 #(.N(N), .G(G), .SAW(SAW), .EAW(EAW), .DRAIN(DRAIN), .VUMC(VUMC), .VUMCR(VUMCR), .VUSPT(VUSPT)) u_tile (
         .clk(clk), .rst(rst), .cmd_we(cmd_we), .cmd_idx(cmd_idx), .cmd_data(cmd_data),
         .n_cmds(n_cmds), .start(start), .busy(busy), .done(done),
         .mem_req(mem_req), .mem_we(mem_we), .mem_addr(mem_addr), .mem_wdata(mem_wdata),

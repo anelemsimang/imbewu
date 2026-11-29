@@ -26,10 +26,13 @@ module tb_tile_v4;
 `ifndef VU_MC
 `define VU_MC 1
 `endif
+`ifndef VU_SPT
+`define VU_SPT 1
+`endif
 `ifndef VU_MCR
 `define VU_MCR `VU_MC
 `endif
-    tile_v4 #(.N(N), .VUMC(`VU_MC), .VUMCR(`VU_MCR)) dut (
+    tile_v4 #(.N(N), .VUMC(`VU_MC), .VUMCR(`VU_MCR), .VUSPT(`VU_SPT)) dut (
 `endif
        
        .clk(clk), .rst(rst), .cmd_we(cmd_we), .cmd_idx(cmd_idx),

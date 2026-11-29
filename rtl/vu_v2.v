@@ -39,13 +39,13 @@
 //   5 MUL   vd = va * vb      13 RCPS  vd = first guess of 1/va (va > 0)
 //   6 MAX   vd = max(va, vb)  14 RSQS  vd = first guess of 1/sqrt(va) (va > 0)
 //   7 MIN   vd = min(va, vb)
-// Every instruction takes one tick. Lane sums use a fixed pairwise tree
+// Every instruction takes MC ticks (a lane sum log2(L) x SPT, a lane max MCR). Lane sums use a fixed pairwise order
 // (lanes 0+1, 2+3, ... then pairs of those), so results are repeatable.
 module vu_v2 #(
     parameter L = 4,                // lanes (a power of two)
     // ticks per instruction: an instruction's inputs (registers, program
     // counter) hold for MC ticks and its result is written on the last one,
-    // so the lane arithmetic (2^x, 1/x, the 5-level sum tree) has MC ticks
+    // so the lane arithmetic (2^x, 1/x, the max tree) has MC ticks
     // to settle. Results are the same for any MC; the unit is MC times
     // slower. 1 = one instruction per tick (as before); the chip tile uses
     // more (D-033).
@@ -53,7 +53,12 @@ module vu_v2 #(
     // ticks for the two instructions that use the trees across the lanes
     // (8 lane sum: five FP32 additions one after another; 9 lane max): in
     // the layout the sum tree alone takes about 20 ns
-    parameter MCR = MC
+    parameter MCR = MC,
+    // ticks per pass of the lane sum: the sum uses L/2 adders over log2(L)
+    // passes (lanes 0+1, 2+3, ... then pairs of those: the same order as a
+    // full tree, so the same results), so a lane sum takes log2(L) x SPT
+    // ticks; each pass has SPT ticks to settle
+    parameter SPT = 1
 ) (
     input  wire          clk,
     input  wire          rst,
@@ -101,19 +106,37 @@ module vu_v2 #(
         end
     endgenerate
 
-    // ---- lane sums and maxima: fixed pairwise trees ---------------------------
+    // ---- lane sums: L/2 adders used in log2(L) passes ----------------------
+    // pass 0 adds pairs of lanes, each later pass pairs of the last pass's
+    // sums (in sacc); the last pass's first sum is the result
     localparam LV = $clog2(L);
-    wire [31:0] st [0:LV][0:L-1];
-    wire [31:0] mt [0:LV][0:L-1];
+    localparam H  = L / 2;
+    reg  [31:0] sacc [0:H-1];
+    reg  [3:0]  spass;                        // pass within a lane sum
+    reg  [5:0]  s_n;                          // tick within the pass
+    wire [31:0] sy [0:H-1];
     genvar t, q;
     generate
+        for (q = 0; q < H; q = q + 1) begin : sadd
+            wire [31:0] x0 = (spass == 4'd0) ? A[(2*q)*32 +: 32] : sacc[(2*q) % H];
+            wire [31:0] x1;
+            if (2*q+1 < H) begin : hi
+                assign x1 = (spass == 4'd0) ? A[(2*q+1)*32 +: 32] : sacc[2*q+1];
+            end else begin : lo
+                assign x1 = A[(2*q+1)*32 +: 32];        // used in pass 0 only
+            end
+            fp32_add u_s (.a(x0), .b(x1), .y(sy[q]));
+        end
+    endgenerate
+
+    // ---- lane maxima: a fixed pairwise tree ------------------------------------
+    wire [31:0] mt [0:LV][0:L-1];
+    generate
         for (q = 0; q < L; q = q + 1) begin : leaf
-            assign st[0][q] = A[q*32 +: 32];
             assign mt[0][q] = A[q*32 +: 32];
         end
         for (t = 1; t <= LV; t = t + 1) begin : lev
             for (q = 0; q < (L >> t); q = q + 1) begin : node
-                fp32_add u_s (.a(st[t-1][2*q]), .b(st[t-1][2*q+1]), .y(st[t][q]));
                 vu_max2 u_m (.x(mt[t-1][2*q]), .y(mt[t-1][2*q+1]), .m(mt[t][q]));
             end
         end
@@ -122,8 +145,18 @@ module vu_v2 #(
     // ---- the sequencer ------------------------------------------------------------
     integer z;
     reg  [5:0] mc_n;                          // tick within the instruction
-    wire       red  = (op == 6'd8 || op == 6'd9);
-    wire       last = red ? (mc_n == MCR - 1) : (mc_n == MC - 1);
+    wire       last = (op == 6'd8) ? (mc_n == LV * SPT - 1) :
+                      (op == 6'd9) ? (mc_n == MCR - 1) : (mc_n == MC - 1);
+    integer y;
+    always @(posedge clk) begin
+        if (rst || !busy || op != 6'd8 || last) begin
+            s_n <= 6'd0; spass <= 4'd0;
+        end else if (s_n == SPT - 1) begin
+            s_n <= 6'd0; spass <= spass + 1'b1;
+            for (y = 0; y < H; y = y + 1) sacc[y] <= sy[y];
+        end else
+            s_n <= s_n + 1'b1;
+    end
     always @(posedge clk) begin
         if (imem_we) imem[imem_addr] <= imem_data;
         if (cmem_we) cmem[cmem_addr] <= cmem_data;
@@ -146,7 +179,7 @@ module vu_v2 #(
                 // lane operations: each lane's result (vu_lane)
                 6'd3, 6'd4, 6'd5, 6'd6, 6'd7, 6'd11, 6'd12, 6'd13, 6'd14, 6'd15, 6'd16,
                 6'd17, 6'd18, 6'd19, 6'd20, 6'd21: vr[vd] <= R;
-                6'd8: vr[vd] <= {L{st[LV][0]}};
+                6'd8: vr[vd] <= {L{sy[0]}};
                 6'd9: vr[vd] <= {L{mt[LV][0]}};
                 6'd10: vr[vd] <= {L{cmem[imm[5:0]]}};
                 default: ;

@@ -19,10 +19,13 @@ module tb_vu;
 `ifndef VU_MC
 `define VU_MC 1
 `endif
+`ifndef VU_SPT
+`define VU_SPT 1
+`endif
 `ifndef VU_MCR
 `define VU_MCR `VU_MC
 `endif
-    vu_v2 #(.L(L), .MC(`VU_MC), .MCR(`VU_MCR)) dut (
+    vu_v2 #(.L(L), .MC(`VU_MC), .MCR(`VU_MCR), .SPT(`VU_SPT)) dut (
 `else
     vu_v1 #(.L(L)) dut (
 `endif

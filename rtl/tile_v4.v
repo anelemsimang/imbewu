@@ -85,7 +85,8 @@ module tile_v4 #(
     parameter NCMD = 16,
     parameter DRAIN = 0,         // passed to the engine (matmul_unit.v)
     parameter VUMC = 1,          // ticks per vector-unit instruction (vu_v2.v MC)
-    parameter VUMCR = VUMC       // ticks for its lane sum / lane max (vu_v2.v MCR)
+    parameter VUMCR = VUMC,      // ticks for its lane max (vu_v2.v MCR)
+    parameter VUSPT = 1          // ticks per pass of its lane sum (vu_v2.v SPT)
 ) (
     input  wire              clk,
     input  wire              rst,
@@ -249,7 +250,7 @@ module tile_v4 #(
     reg  [7:0]   p_vaddr;
     reg  [W32-1:0] p_vwdata;
     wire [W32-1:0] vu_rdata;
-    vu_v2 #(.L(N), .MC(VUMC), .MCR(VUMCR)) u_vu (
+    vu_v2 #(.L(N), .MC(VUMC), .MCR(VUMCR), .SPT(VUSPT)) u_vu (
         .clk(clk), .rst(rst),
         .imem_we(vu_imem_we), .imem_addr(vu_imem_addr), .imem_data(vu_imem_data),
         .cmem_we(vu_cmem_we), .cmem_addr(vu_cmem_addr), .cmem_data(vu_cmem_data),
