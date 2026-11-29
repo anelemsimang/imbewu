@@ -1,0 +1,59 @@
+{
+ "clock_ghz": 1.3333333333333333,
+ "corner": "TT 25C 0.70V",
+ "unit": "mW per block (16 cells)",
+ "assumed_20pct": 58.835,
+ "sets": {
+  "qwen_fp8": {
+   "what": "Qwen2.5-0.5B layer 12, FP8 x FP8",
+   "rows": {
+    "0": 28.19,
+    "15": 28.149,
+    "31": 28.104
+   },
+   "mean": 28.147666666666666,
+   "groups": {
+    "Sequential": 10.740333333333334,
+    "Combinational": 10.732,
+    "Clock": 6.6756
+   }
+  },
+  "qwen_fp4": {
+   "what": "same, FP8 activations x FP4 weights",
+   "rows": {
+    "0": 28.039,
+    "15": 27.997999999999998,
+    "31": 27.97
+   },
+   "mean": 28.002333333333336,
+   "groups": {
+    "Sequential": 10.709333333333333,
+    "Combinational": 10.617333333333333,
+    "Clock": 6.6756
+   }
+  },
+  "random": {
+   "what": "random FP8 numbers (worst case)",
+   "rows": {
+    "0": 31.016,
+    "15": 31.097,
+    "31": 31.106
+   },
+   "mean": 31.072999999999997,
+   "groups": {
+    "Sequential": 11.137333333333332,
+    "Combinational": 13.260666666666665,
+    "Clock": 6.6756
+   }
+  }
+ },
+ "idle": {
+  "total": 14.793000000000001,
+  "groups": {
+   "Sequential": 8.1128,
+   "Combinational": 0.0051061,
+   "Clock": 6.6756
+  }
+ },
+ "leakage": 0.0067124
+}

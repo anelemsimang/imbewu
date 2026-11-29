@@ -175,7 +175,10 @@ HBM-speed memory model (about 3 TB/s, 80 GB), about 700 W. Steps:
 - [ ] Check the model against our own simulations as they grow
       (engine part checked: exact match on 9 job streams; memory, links and
       tiling to be checked as those blocks are built)
-- [ ] Power model, so performance per watt (G5) can be estimated
+- [x] Power model, so performance per watt (G5) can be estimated: engine
+      block measured on real Qwen data on its gates (28 mW, idle 15 mW),
+      chip about 750 W at full load; network, memory and vector unit still
+      estimates (RESULTS 2026-11-29, `make power`)
 - [ ] Optionally cross-check with MIT's open Timeloop / Accelergy tools
 
 ### W6 - From the community reading (docs/research/community_reading_2026-11-24.md)

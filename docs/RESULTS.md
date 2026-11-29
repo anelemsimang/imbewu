@@ -1980,3 +1980,82 @@ the same blind spot and gets the same rule.
 Whole-chip model (`results/chip_model.md`, now assuming inward routing):
 one user writes 9,090 words/s, up from 2,640; 256 users 184,000 words/s in
 total, up from 53,300. Both are now limited by HBM, not the network.
+
+## 2026-11-29 - Power model: the engine block measured on real data (W4, G5)
+
+Question: how much power does the chip draw when it runs a real language
+model, and how many tokens does it produce per joule, beside an H100?
+
+How it was measured (`tools/power_measure.sh`, `make power`, about 45
+minutes on this machine):
+1. Real numbers from Qwen2.5-0.5B (layer 12, `gate_proj`; 64 tokens of a
+   WikiText-2 article) become jobs for the 32x32 engine
+   (`tools/power_vectors.py`): FP8 x FP8, FP8 activations x FP4 weights,
+   and random FP8 numbers as a worst case.
+2. The engine design runs them, with all 2,048 results of each run checked
+   bit for bit. It records everything going into and out of three of its
+   64 blocks: rows 0, 15 and 31.
+3. Each recording is replayed on that block's actual gates from the
+   finished layout (`tests/tb_blk_gate.v`), with cell models made from
+   the cell libraries. Every checked tick gives the same outputs as the
+   design: 0 differences in 9 replays.
+4. OpenROAD turns the measured switching of every wire, with the
+   extracted wires, into power (`tools/power_report.tcl`).
+
+One block of 16 cells at its 1.33 GHz, typical corner
+(`results/power_blocks.md`):
+
+| Data | Power per block |
+|---|---|
+| Qwen, FP8 weights | 28.1 mW |
+| Qwen, FP4 weights | 28.0 mW |
+| Random FP8 (worst case) | 31.1 mW |
+| Nothing to do, clock running | 14.8 mW |
+| Earlier estimate (20% of inputs switching) | 58.8 mW |
+
+The earlier estimate was about twice the real figure. The three rows
+agree within 1%, so one block stands for all 64. Two caveats:
+- The simulation has no gate delays, so short glitches are not counted.
+  The switching part (about 40%) is often 10-30% higher in arithmetic.
+- An idle block still draws half the power of a busy one: its clock and
+  registers keep running. The engine has no clock gating yet.
+
+Whole chip (`results/chip_model.md`, 504 engines at 850 MHz): engines
+measured, everything else ASSUMED for a 7 nm class process and labelled.
+- HBM 4 pJ/bit;
+- network 0.3 pJ/bit per hop, 19 hops from the edge on average;
+- tile memory 0.15 pJ/bit;
+- vector unit 100 mW when busy;
+- memory leakage 5 mW/MB.
+
+Not counted: chip-wide clock wiring, control, PCIe and power-supply
+losses. The H100 is taken at its 700 W limit; in decode it often draws
+less, so its tokens per joule are a lower bound.
+
+| Case | Chip power | Tokens per joule | H100 | With clock gating |
+|---|---|---|---|---|
+| Prompt of 2,048, FP4 weights | 740 W | 1,337 | 3,519 | same |
+| Decode, 1 user, FP8 | 633 W | 7.6 | 7.3 | 436 W, 11.0 |
+| Decode, 64 users, FP4 | 686 W | 218 | 230 | 526 W, 285 |
+| Decode, 256 users, FP8 | 690 W | 249 | 263 | 508 W, 337 |
+
+Findings:
+- Full load is about 750-820 W (the engines 597 W). The earlier
+  estimate gave about 1,400 W.
+- Energy per multiply: the engine spends 1.36 pJ per FP8 multiply. The
+  whole H100 spends about 0.71 pJ at 700 W. For reading prompts, which is
+  compute-bound, Imbewu gets 0.3-0.4x the H100's tokens per joule. This
+  is a predictive 7 nm kit against TSMC 4N, with an open-source flow.
+- Writing answers (decode) is limited by HBM on both chips. There Imbewu
+  is about even with the H100 at 700 W.
+- Clock gating is the cheapest gain. In decode the engines wait most of
+  the time, and idle engines are 25-40% of the chip's power. With clock
+  gating, decode power drops by 23-38%, and tokens per joule
+  reach 1.2-1.7x the H100's.
+- At 1.4 GHz (`results/chip_model_1400mhz.md`), prompts take 1.25-1.34 kW
+  at the same voltage. A faster clock alone does not help tokens per
+  joule, and it would need a higher voltage in practice.
+
+The score stays 0.0087: the cell count and the clock did not change.
+Next for power: clock gating in the engine, gate-delay simulation for
+glitches, and measured network and vector-unit power.

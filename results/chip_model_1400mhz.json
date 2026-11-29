@@ -17,7 +17,16 @@
     "routing": "inward",
     "placement": "interleaved",
     "vu": 2,
-    "hbm_pj_bit": 4.0
+    "hbm_pj_bit": 4.0,
+    "blk_mw_fp8": 28.147666666666666,
+    "blk_mw_fp4": 28.002333333333336,
+    "blk_mw_idle": 14.793000000000001,
+    "blk_mw_leak": 0.0067124,
+    "noc_pj_bit_hop": 0.3,
+    "sram_pj_bit": 0.15,
+    "vu_mw": 100.0,
+    "sram_leak_mw_mb": 5.0,
+    "clock_gating": false
   },
   "model": {
     "name": "Qwen2.5-0.5B",
@@ -49,6 +58,21 @@
         "network": 0.2463,
         "chain": 0.0
       },
+      "watts": 1252.6586838936994,
+      "joules": 0.3800423285941039,
+      "energy": {
+        "engines computing": 978.61,
+        "engines idle": 0.0,
+        "vector units": 10.74,
+        "HBM": 28.01,
+        "network": 128.36,
+        "tile memory": 105.84,
+        "leakage": 1.1
+      },
+      "tokens_j": 1347.2183530030695,
+      "h100_tokens_j": 3831.68829691608,
+      "watts_gated": 1252.6586838936994,
+      "tokens_j_gated": 1347.2183530030695,
       "xy_tokens_s": 1687604.7689902624,
       "xy_bound": "compute"
     },
@@ -71,6 +95,21 @@
         "network": 0.9852,
         "chain": 0.0
       },
+      "watts": 1204.4741132198772,
+      "joules": 1.5137899482039598,
+      "energy": {
+        "engines computing": 978.61,
+        "engines idle": 0.0,
+        "vector units": 20.69,
+        "HBM": 7.0,
+        "network": 95.05,
+        "tile memory": 102.02,
+        "leakage": 1.1
+      },
+      "tokens_j": 1352.8957583777426,
+      "h100_tokens_j": 3518.7081580638733,
+      "watts_gated": 1204.4741132198772,
+      "tokens_j_gated": 1352.8957583777426,
       "xy_tokens_s": 1629527.9188509649,
       "xy_bound": "compute"
     },
@@ -93,6 +132,21 @@
         "network": 3.9407,
         "chain": 0.0
       },
+      "watts": 1184.7560760745007,
+      "joules": 7.4345068582007805,
+      "energy": {
+        "engines computing": 978.61,
+        "engines idle": 0.0,
+        "vector units": 49.66,
+        "HBM": 1.59,
+        "network": 70.36,
+        "tile memory": 83.43,
+        "leakage": 1.1
+      },
+      "tokens_j": 1101.888821443974,
+      "h100_tokens_j": 2648.4555495882314,
+      "watts_gated": 1184.7560760745007,
+      "tokens_j_gated": 1101.888821443974,
       "xy_tokens_s": 1305469.4763643187,
       "xy_bound": "compute"
     },
@@ -115,6 +169,21 @@
         "network": 15.7629,
         "chain": 0.0
       },
+      "watts": 865.413786186154,
+      "joules": 78.44522377210151,
+      "energy": {
+        "engines computing": 521.27,
+        "engines idle": 248.26,
+        "vector units": 50.4,
+        "HBM": 0.16,
+        "network": 19.08,
+        "tile memory": 25.14,
+        "leakage": 1.1
+      },
+      "tokens_j": 417.7182296680975,
+      "h100_tokens_j": 1331.1252778712337,
+      "watts_gated": 617.2578738105501,
+      "tokens_j_gated": 585.65330639589,
       "xy_tokens_s": 361499.1146960457,
       "xy_bound": "vector"
     },
@@ -138,6 +207,21 @@
         "network": 0.0005,
         "chain": 0.0531
       },
+      "watts": 935.8212104908714,
+      "joules": 0.10299958904621719,
+      "energy": {
+        "engines computing": 439.99,
+        "engines idle": 292.38,
+        "vector units": 0.19,
+        "HBM": 79.95,
+        "network": 115.74,
+        "tile memory": 6.47,
+        "leakage": 1.1
+      },
+      "tokens_j": 9.708776600567674,
+      "h100_tokens_j": 13.922087642226384,
+      "watts_gated": 643.5611984718685,
+      "tokens_j_gated": 14.117816755116017,
       "xy_tokens_s": 4344.245457315631,
       "xy_bound": "memory: network (a mesh link)"
     },
@@ -161,6 +245,21 @@
         "network": 0.0005,
         "chain": 0.0582
       },
+      "watts": 870.9292784543696,
+      "joules": 0.16164822193253367,
+      "energy": {
+        "engines computing": 296.08,
+        "engines idle": 370.5,
+        "vector units": 1.48,
+        "HBM": 79.95,
+        "network": 115.54,
+        "tile memory": 6.28,
+        "leakage": 1.1
+      },
+      "tokens_j": 6.186272809220043,
+      "h100_tokens_j": 8.255795558624488,
+      "watts_gated": 500.5778908957598,
+      "tokens_j_gated": 10.763172349491265,
       "xy_tokens_s": 2576.136803168804,
       "xy_bound": "memory: network (a mesh link)"
     },
@@ -184,6 +283,21 @@
         "network": 0.0077,
         "chain": 0.0531
       },
+      "watts": 881.0220689402382,
+      "joules": 0.1635214872788011,
+      "energy": {
+        "engines computing": 298.97,
+        "engines idle": 368.93,
+        "vector units": 1.82,
+        "HBM": 79.95,
+        "network": 119.76,
+        "tile memory": 10.49,
+        "leakage": 1.1
+      },
+      "tokens_j": 97.84646816916666,
+      "h100_tokens_j": 132.0927289379918,
+      "watts_gated": 512.2401225726686,
+      "tokens_j_gated": 168.2900148312083,
       "xy_tokens_s": 41218.18885070086,
       "xy_bound": "memory: network (a mesh link)"
     },
@@ -207,6 +321,21 @@
         "network": 0.0308,
         "chain": 0.0531
       },
+      "watts": 892.2628863881856,
+      "joules": 0.381295562804356,
+      "energy": {
+        "engines computing": 299.56,
+        "engines idle": 368.61,
+        "vector units": 3.17,
+        "HBM": 79.95,
+        "network": 123.07,
+        "tile memory": 16.8,
+        "leakage": 1.1
+      },
+      "tokens_j": 167.8487930184454,
+      "h100_tokens_j": 229.48696510613019,
+      "watts_gated": 523.802448623042,
+      "tokens_j_gated": 285.9193364389765,
       "xy_tokens_s": 71609.06692266933,
       "xy_bound": "memory: network (a mesh link)"
     },
@@ -230,6 +359,21 @@
         "network": 0.1231,
         "chain": 0.0531
       },
+      "watts": 904.6466966601346,
+      "joules": 1.2613127403610396,
+      "energy": {
+        "engines computing": 278.01,
+        "engines idle": 380.31,
+        "vector units": 3.88,
+        "HBM": 79.95,
+        "network": 124.84,
+        "tile memory": 36.56,
+        "leakage": 1.1
+      },
+      "tokens_j": 202.96314451459696,
+      "h100_tokens_j": 281.34756159742676,
+      "watts_gated": 524.4944636616214,
+      "tokens_j_gated": 350.0703076006918,
       "xy_tokens_s": 87791.63713129685,
       "xy_bound": "memory: network (a mesh link)"
     },
@@ -253,6 +397,21 @@
         "network": 0.0308,
         "chain": 0.0582
       },
+      "watts": 819.7967648707018,
+      "joules": 4.31373647454813,
+      "energy": {
+        "engines computing": 172.06,
+        "engines idle": 437.82,
+        "vector units": 3.34,
+        "HBM": 79.95,
+        "network": 115.9,
+        "tile memory": 9.63,
+        "leakage": 1.1
+      },
+      "tokens_j": 14.83632585755116,
+      "h100_tokens_j": 18.63715145682524,
+      "watts_gated": 382.15028050763317,
+      "tokens_j_gated": 31.827196160713115,
       "xy_tokens_s": 5815.533031701905,
       "xy_bound": "memory: network (a mesh link)"
     },
@@ -275,6 +434,21 @@
         "network": 0.2463,
         "chain": 0.0
       },
+      "watts": 1337.792923612472,
+      "joules": 0.4058710839620398,
+      "energy": {
+        "engines computing": 983.53,
+        "engines idle": 0.0,
+        "vector units": 10.74,
+        "HBM": 54.06,
+        "network": 165.92,
+        "tile memory": 122.45,
+        "leakage": 1.1
+      },
+      "tokens_j": 1261.4842994035175,
+      "h100_tokens_j": 3824.513619621011,
+      "watts_gated": 1337.792923612472,
+      "tokens_j_gated": 1261.4842994035175,
       "xy_tokens_s": 1193400.4687693063,
       "xy_bound": "memory: network (a mesh link)"
     },
@@ -297,6 +471,21 @@
         "network": 0.9852,
         "chain": 0.0
       },
+      "watts": 1240.0785111668613,
+      "joules": 1.5585377589974319,
+      "energy": {
+        "engines computing": 983.53,
+        "engines idle": 0.0,
+        "vector units": 20.69,
+        "HBM": 13.29,
+        "network": 104.12,
+        "tile memory": 117.35,
+        "leakage": 1.1
+      },
+      "tokens_j": 1314.052218611262,
+      "h100_tokens_j": 3518.7081580638733,
+      "watts_gated": 1240.0785111668613,
+      "tokens_j_gated": 1314.052218611262,
       "xy_tokens_s": 1629527.9188509649,
       "xy_bound": "compute"
     },
@@ -319,6 +508,21 @@
         "network": 3.9407,
         "chain": 0.0
       },
+      "watts": 1204.891684294753,
+      "joules": 7.560860561237707,
+      "energy": {
+        "engines computing": 983.53,
+        "engines idle": 0.0,
+        "vector units": 49.66,
+        "HBM": 2.85,
+        "network": 72.18,
+        "tile memory": 95.57,
+        "leakage": 1.1
+      },
+      "tokens_j": 1083.4745507671387,
+      "h100_tokens_j": 2648.4555495882314,
+      "watts_gated": 1204.891684294753,
+      "tokens_j_gated": 1083.4745507671387,
       "xy_tokens_s": 1305469.4763643187,
       "xy_bound": "compute"
     },
@@ -341,6 +545,21 @@
         "network": 15.7629,
         "chain": 0.0
       },
+      "watts": 871.6000020061039,
+      "joules": 79.00597181199245,
+      "energy": {
+        "engines computing": 523.9,
+        "engines idle": 248.26,
+        "vector units": 50.4,
+        "HBM": 0.25,
+        "network": 19.21,
+        "tile memory": 28.49,
+        "leakage": 1.1
+      },
+      "tokens_j": 414.753457852234,
+      "h100_tokens_j": 1331.1252778712337,
+      "watts_gated": 623.4440896304999,
+      "tokens_j_gated": 579.8420751896091,
       "xy_tokens_s": 361499.1146960457,
       "xy_bound": "vector"
     },
@@ -364,6 +583,21 @@
         "network": 0.0005,
         "chain": 0.0531
       },
+      "watts": 841.2721758600783,
+      "joules": 0.17575227343936806,
+      "energy": {
+        "engines computing": 232.97,
+        "engines idle": 405.39,
+        "vector units": 0.1,
+        "HBM": 79.95,
+        "network": 115.51,
+        "tile memory": 6.25,
+        "leakage": 1.1
+      },
+      "tokens_j": 5.689826825170402,
+      "h100_tokens_j": 7.334703201913669,
+      "watts_gated": 436.0466751113201,
+      "tokens_j_gated": 10.977478482678793,
       "xy_tokens_s": 2288.7193274827205,
       "xy_bound": "memory: network (a mesh link)"
     },
@@ -387,6 +621,21 @@
         "network": 0.0005,
         "chain": 0.0582
       },
+      "watts": 824.154894617803,
+      "joules": 0.23443373080542854,
+      "energy": {
+        "engines computing": 194.16,
+        "engines idle": 426.35,
+        "vector units": 0.97,
+        "HBM": 79.95,
+        "network": 115.45,
+        "tile memory": 6.18,
+        "leakage": 1.1
+      },
+      "tokens_j": 4.265597772830581,
+      "h100_tokens_j": 5.386860316287107,
+      "watts_gated": 397.9749265822025,
+      "tokens_j_gated": 8.833504444966552,
       "xy_tokens_s": 1680.9148210822316,
       "xy_bound": "memory: network (a mesh link)"
     },
@@ -410,6 +659,21 @@
         "network": 0.0077,
         "chain": 0.0531
       },
+      "watts": 830.7498764642344,
+      "joules": 0.23630969636596794,
+      "energy": {
+        "engines computing": 196.06,
+        "engines idle": 425.33,
+        "vector units": 1.19,
+        "HBM": 79.95,
+        "network": 118.2,
+        "tile memory": 8.93,
+        "leakage": 1.1
+      },
+      "tokens_j": 67.7077591231006,
+      "h100_tokens_j": 86.18976506059371,
+      "watts_gated": 405.59396000679203,
+      "tokens_j_gated": 138.68109013813728,
       "xy_tokens_s": 26894.637137315705,
       "xy_bound": "memory: network (a mesh link)"
     },
@@ -433,6 +697,21 @@
         "network": 0.0308,
         "chain": 0.0531
       },
+      "watts": 864.2307353241999,
+      "joules": 0.45474493069293087,
+      "energy": {
+        "engines computing": 244.51,
+        "engines idle": 399.16,
+        "vector units": 2.57,
+        "HBM": 79.95,
+        "network": 121.6,
+        "tile memory": 15.34,
+        "leakage": 1.1
+      },
+      "tokens_j": 140.73823737293372,
+      "h100_tokens_j": 186.37548473620942,
+      "watts_gated": 465.23433719933786,
+      "tokens_j_gated": 261.4388076023023,
       "xy_tokens_s": 58156.569167438276,
       "xy_bound": "memory: network (a mesh link)"
     },
@@ -456,6 +735,21 @@
         "network": 0.1231,
         "chain": 0.0531
       },
+      "watts": 896.0136045491158,
+      "joules": 1.3378461753728144,
+      "energy": {
+        "engines computing": 260.91,
+        "engines idle": 390.3,
+        "vector units": 3.63,
+        "HBM": 79.95,
+        "network": 124.2,
+        "tile memory": 35.92,
+        "leakage": 1.1
+      },
+      "tokens_j": 191.35234282720216,
+      "h100_tokens_j": 262.72134493879383,
+      "watts_gated": 505.87427318539613,
+      "tokens_j_gated": 338.92670871737306,
       "xy_tokens_s": 81979.5161918468,
       "xy_bound": "memory: network (a mesh link)"
     },
@@ -479,6 +773,21 @@
         "network": 0.0308,
         "chain": 0.0582
       },
+      "watts": 819.1108681970653,
+      "joules": 4.391095752702561,
+      "energy": {
+        "engines computing": 169.73,
+        "engines idle": 439.55,
+        "vector units": 3.28,
+        "HBM": 79.95,
+        "network": 115.89,
+        "tile memory": 9.62,
+        "leakage": 1.1
+      },
+      "tokens_j": 14.574949762962994,
+      "h100_tokens_j": 18.293496677767216,
+      "watts_gated": 379.742895252066,
+      "tokens_j_gated": 31.438375552344922,
       "xy_tokens_s": 5708.299062833649,
       "xy_bound": "memory: network (a mesh link)"
     }

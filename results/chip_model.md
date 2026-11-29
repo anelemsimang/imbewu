@@ -13,7 +13,8 @@ Roofline for throughput plus a dependency chain for latency: optimistic.
 | HBM share of peak when many tiles stream | 61% | measured (make test-fabric) |
 | Network word, delivery limit from HBM | 64 B; 45.9 words/tick at the busiest place (HBM) = 2.50 TB/s | counted (XY routing) |
 | Weight streaming rate used | 2.50 TB/s, set by HBM | |
-| Engine power at full use | 1,228 W (2.44 W per engine) | measured (layout, 20% input activity) |
+| Engine power, computing (FP8 weights) | 597 W (1.18 W per engine) | measured (real Qwen data on the block's gates) |
+| Engine power, nothing to do | 323 W (0.64 W per engine) | measured (real Qwen data on the block's gates); no clock gating yet |
 
 ## Network: how fast HBM answers reach the tiles
 
@@ -73,6 +74,36 @@ Time of each part per step (ms; the largest sets the step):
 | decode | fp8/fp8 | 64 | 2,048 | 0.2155 | 0.0442 | 0.5262 | 0.0507 | 0.0874 |
 | decode | fp8/fp8 | 256 | 2,048 | 0.6524 | 0.1769 | 1.4931 | 0.2028 | 0.0874 |
 | decode | fp8/fp8 | 64 | 32,768 | 1.5238 | 0.5743 | 5.3608 | 0.0507 | 0.0959 |
+
+## Power
+
+Engines: measured on the block's gates with real Qwen data (results/power_blocks.md);
+zero-delay simulation, so glitches are not counted. HBM 4.0 pJ/bit, network 0.3 pJ/bit per hop (19.2 hops from the edge on average), tile memory 0.15 pJ/bit, vector unit 100 mW busy, memory leakage 5.0 mW/MB: ASSUMED (7 nm class). Not counted: chip-wide clock wiring, control, PCIe and other I/O, power-supply losses. H100: its published 700 W limit; in memory-bound decode it may draw less, so its figure is a lower bound.
+
+| Phase | W/A | Batch | Context | Chip power | engines computing | engines idle | vector units | HBM | network | tile memory | leakage | Tokens per joule | H100 tokens per joule | Imbewu / H100 | With clock gating: power, tokens per joule |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| prefill | fp4/fp8 | 1 | 512 | **765 W** | 594 | 0 | 11 | 17 | 78 | 64 | 1 | 1,339.0 | 3,831.7 | 0.35x | 765 W, 1,339.0 |
+| prefill | fp4/fp8 | 1 | 2,048 | **740 W** | 594 | 0 | 21 | 4 | 58 | 62 | 1 | 1,337.2 | 3,518.7 | 0.38x | 740 W, 1,337.2 |
+| prefill | fp4/fp8 | 1 | 8,192 | **739 W** | 594 | 0 | 50 | 1 | 43 | 51 | 1 | 1,072.2 | 2,648.5 | 0.40x | 739 W, 1,072.2 |
+| prefill | fp4/fp8 | 1 | 32,768 | **546 W** | 316 | 151 | 50 | 0 | 12 | 15 | 1 | 402.2 | 1,331.1 | 0.30x | 395 W, 555.6 |
+| decode | fp4/fp8 | 1 | 2,048 | **727 W** | 440 | 84 | 0 | 80 | 116 | 6 | 1 | 12.5 | 13.9 | 0.90x | 644 W, 14.1 |
+| decode | fp4/fp8 | 1 | 32,768 | **663 W** | 296 | 162 | 2 | 80 | 116 | 6 | 1 | 8.1 | 8.3 | 0.98x | 501 W, 10.7 |
+| decode | fp4/fp8 | 16 | 2,048 | **674 W** | 299 | 160 | 3 | 80 | 120 | 10 | 1 | 128.0 | 132.1 | 0.97x | 513 W, 167.9 |
+| decode | fp4/fp8 | 64 | 2,048 | **686 W** | 300 | 160 | 5 | 80 | 123 | 17 | 1 | 218.4 | 229.5 | 0.95x | 526 W, 284.8 |
+| decode | fp4/fp8 | 256 | 2,048 | **698 W** | 278 | 172 | 6 | 80 | 125 | 37 | 1 | 262.9 | 281.3 | 0.93x | 527 W, 348.4 |
+| decode | fp4/fp8 | 64 | 32,768 | **613 W** | 172 | 229 | 6 | 80 | 116 | 10 | 1 | 19.8 | 18.6 | 1.06x | 384 W, 31.7 |
+| prefill | fp8/fp8 | 1 | 512 | **817 W** | 597 | 0 | 11 | 33 | 101 | 74 | 1 | 1,254.3 | 3,824.5 | 0.33x | 817 W, 1,254.3 |
+| prefill | fp8/fp8 | 1 | 2,048 | **761 W** | 597 | 0 | 21 | 8 | 63 | 71 | 1 | 1,299.3 | 3,518.7 | 0.37x | 761 W, 1,299.3 |
+| prefill | fp8/fp8 | 1 | 8,192 | **751 W** | 597 | 0 | 50 | 2 | 44 | 58 | 1 | 1,054.7 | 2,648.5 | 0.40x | 751 W, 1,054.7 |
+| prefill | fp8/fp8 | 1 | 32,768 | **549 W** | 318 | 151 | 50 | 0 | 12 | 17 | 1 | 399.5 | 1,331.1 | 0.30x | 399 W, 550.4 |
+| decode | fp8/fp8 | 1 | 2,048 | **633 W** | 233 | 197 | 0 | 80 | 116 | 6 | 1 | 7.6 | 7.3 | 1.03x | 436 W, 11.0 |
+| decode | fp8/fp8 | 1 | 32,768 | **616 W** | 194 | 218 | 2 | 80 | 115 | 6 | 1 | 5.7 | 5.4 | 1.06x | 399 W, 8.8 |
+| decode | fp8/fp8 | 16 | 2,048 | **623 W** | 196 | 217 | 2 | 80 | 118 | 9 | 1 | 90.3 | 86.2 | 1.05x | 406 W, 138.4 |
+| decode | fp8/fp8 | 64 | 2,048 | **657 W** | 245 | 190 | 4 | 80 | 122 | 15 | 1 | 185.1 | 186.4 | 0.99x | 467 W, 260.5 |
+| decode | fp8/fp8 | 256 | 2,048 | **690 W** | 261 | 182 | 6 | 80 | 124 | 36 | 1 | 248.6 | 262.7 | 0.95x | 508 W, 337.4 |
+| decode | fp8/fp8 | 64 | 32,768 | **613 W** | 170 | 231 | 5 | 80 | 116 | 10 | 1 | 19.5 | 18.3 | 1.07x | 382 W, 31.3 |
+
+(Part columns in watts, averaged over the step.)
 
 - All weights in FP4: 250 MB; on-chip memory 176 MB; keeping them all on chip needs about 407 KB per tile.
 - All weights in FP8: 486 MB; on-chip memory 176 MB; keeping them all on chip needs about 885 KB per tile.

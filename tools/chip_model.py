@@ -460,8 +460,12 @@ def study(chip):
 def _power(chip, model, r, tokens, batch, w, h100_tokens_s):
     e = energy(chip, model, r, tokens, batch, w)
     J = sum(e.values())
+    g = Chip("gated", **{k: v for k, v in asdict(chip).items() if k not in ("name", "clock_gating")},
+             clock_gating=True)
+    Jg = sum(energy(g, model, r, tokens, batch, w).values())
     return dict(watts=J / r["total"], joules=J, energy={k: round(v / r["total"], 2) for k, v in e.items()},
-                tokens_j=tokens * batch / J, h100_tokens_j=h100_tokens_s / H100["watts"])
+                tokens_j=tokens * batch / J, h100_tokens_j=h100_tokens_s / H100["watts"],
+                watts_gated=Jg / r["total"], tokens_j_gated=tokens * batch / Jg)
 
 
 def _ms(r):
@@ -533,12 +537,13 @@ def write_report(chip, rows, out_md, out_json):
              "memory-bound decode it may draw less, so its figure is a lower bound.\n")
     parts = list(rows[0]["energy"])
     L.append("| Phase | W/A | Batch | Context | Chip power | " + " | ".join(parts) +
-             " | Tokens per joule | H100 tokens per joule | Imbewu / H100 |")
-    L.append("|---|---|---|---|---|" + "---|" * len(parts) + "---|---|---|")
+             " | Tokens per joule | H100 tokens per joule | Imbewu / H100 | With clock gating: power, tokens per joule |")
+    L.append("|---|---|---|---|---|" + "---|" * len(parts) + "---|---|---|---|")
     for r in rows:
         L.append(f"| {r['phase']} | {r['weights']}/{r['acts']} | {r['batch']} | {r['ctx']:,} | "
                  f"**{r['watts']:,.0f} W** | " + " | ".join(f"{r['energy'][k]:,.0f}" for k in parts) +
-                 f" | {r['tokens_j']:,.1f} | {r['h100_tokens_j']:,.1f} | {r['tokens_j'] / r['h100_tokens_j']:.1f}x |")
+                 f" | {r['tokens_j']:,.1f} | {r['h100_tokens_j']:,.1f} | {r['tokens_j'] / r['h100_tokens_j']:.2f}x |"
+                 f" {r['watts_gated']:,.0f} W, {r['tokens_j_gated']:,.1f} |")
     L.append("\n(Part columns in watts, averaged over the step.)\n")
     for w in ("fp4", "fp8"):
         tot, have, need = onchip_weights(chip, model, w)

@@ -17,7 +17,7 @@
 #      (tools/power_report.tcl);
 #   5. a block with nothing to do (its clock still running) is measured too.
 # Results: results/power_blocks.md and .json (tools/power_summary.py).
-# Time: about 30 minutes on 4 cores; the steps fit in 15 GB.
+# Time: about 45 minutes on 4 cores; the steps fit in 15 GB.
 # Needs: iverilog, yosys, /opt/eda/bin/openroad, and for step 1 the first
 # time: transformers, datasets (downloads the model, about 1 GB).
 set -e

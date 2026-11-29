@@ -4,7 +4,7 @@ BUILD  := build
 SIZES  := 4 8 16
 TRIALS := 1000
 
-.PHONY: gate lint test test-mac test-systolic test-stream test-mx test-cell test-mul test-fp32 test-v4 test-v5 test-drain test-tile test-tile-v1 test-tile-v2 test-tile-v3 test-soc test-compile test-fp32ops test-vu test-mxq mutants-mxq test-tile-v4 mutants-tile-v4 test-cluster mutants-cluster formal mutants perf chip-model synth clean
+.PHONY: gate lint test test-mac test-systolic test-stream test-mx test-cell test-mul test-fp32 test-v4 test-v5 test-drain test-tile test-tile-v1 test-tile-v2 test-tile-v3 test-soc test-compile test-fp32ops test-vu test-mxq mutants-mxq test-tile-v4 mutants-tile-v4 test-cluster mutants-cluster formal mutants perf chip-model power synth clean
 
 test: test-mac test-systolic test-stream test-mx test-cell test-mul test-fp32 test-v4 test-v5 test-drain test-tile test-tile-v1 test-tile-v2 test-tile-v3 test-soc test-compile test-fp32ops test-vu test-mxq test-tile-v4 test-cluster test-noc test-hbm test-fabric
 
@@ -215,6 +215,9 @@ perf:
 	@echo "written: results/perf_model.md"
 
 # Whole-chip performance model, Qwen2.5-0.5B on the D-026 chip (step 5)
+power:
+	tools/power_measure.sh
+
 chip-model:
 	python3 tools/chip_model.py --validate
 	python3 tools/chip_model.py > /dev/null
