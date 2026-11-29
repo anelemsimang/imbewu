@@ -2059,3 +2059,60 @@ Findings:
 The score stays 0.0087: the cell count and the clock did not change.
 Next for power: clock gating in the engine, gate-delay simulation for
 glitches, and measured network and vector-unit power.
+
+## 2026-11-29 - The chip tile: design, tests and synthesis (D-033)
+
+Goal: one tile that copies can be placed edge to edge to make the chip, so
+the score can grow by repeating a proven tile.
+
+Design (`rtl/chip_tile.v`, D-033): the existing tile (engine, vector unit,
+256 KB of local memory, data mover) plus a network interface and its two
+routers. Its only connections are the clock, reset, its grid position and
+the network links on its four sides. Its work, its program and its memory
+answers all arrive over the network.
+
+Tests (`make test-chip`): a 4x4 grid with 8 tiles, 7 HBM controllers and a
+host. All 8 tiles run a real three-layer job at once, each in its own
+window of memory. Three jobs were run (SiLU, RMSNorm, softmax; FP8, FP4,
+INT8). Every intermediate and final word was checked: 0 errors, 2,096
+words per job.
+
+Synthesis at full size (32x32 engine, `tools/w2_tile.sh`): the engine is
+the laid-out one (a finished part); the memories are stand-in memory
+blocks (`tools/w2_mem.py`; ASAP7 has no memory generator); the rest is
+turned into the kit's gates. It took 16 minutes and peaked at 2 GB. It
+needed seven changes, each tested to give the same results as before:
+
+| Problem (each ran out of memory) | Change |
+|---|---|
+| 32-bit dividers for "% 5" in the one-lane router (25 per router) | 4-bit add and wrap, as in the two-lane router |
+| 32-bit dividers for x / N and x % N in the tile (N = 32) | bit selections |
+| 2^x and 1/x built inline 32 times into one huge part | one small part per lane (`vu_sfu`) |
+| flattening the whole tile | the hierarchy kept: each distinct part is mapped once |
+| the memories not matched once the hierarchy is kept (about 800,000 flip-flops built instead) | the mapping takes either kind of read port, with a bypass where the design returns a word being written |
+| the transpose buffer read one byte from each of 32 rows at once | one bank per token row |
+| the post-processing memory read in the same tick | read a tick later, the output held as before |
+
+Result: 1 engine, 38 memory blocks, and 2.15 million standard cells
+(0.23 mm^2):
+
+| Part | Cells | Area of cells |
+|---|---|---|
+| Vector unit (32 lanes of FP32 arithmetic and special functions) | 1.80 million | 0.19 mm^2 |
+| Two routers | 112,000 | 0.015 mm^2 |
+| MX converter | 46,000 | 0.005 mm^2 |
+| Network interface | 20,000 | 0.003 mm^2 |
+| Everything else (data mover, control, small memories) | about 170,000 | 0.02 mm^2 |
+
+For comparison, the engine is 1.24 mm^2 and the memory blocks about
+0.33 mm^2.
+
+What this means for the layout: everything outside the vector unit (about
+350,000 cells) can be placed and routed here. The vector unit, at 1.8
+million cells, is too big for 15 GB as one flat piece; the engine's
+layout, with about 1 million cells of blocks, already needed 10.2 GB to
+route. So the vector unit gets the engine's treatment: one lane (about
+50,000 cells) laid out once and repeated 32 times. Next: that lane, the
+vector unit from 32 copies, then the tile.
+
+Score unchanged at 0.0087: no new engines are laid out yet.
