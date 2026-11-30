@@ -482,6 +482,6 @@ tile's measured size and power, scaled to 4 nm, once it is laid out.
 
 Computing power: the tile's routing needs about 64 GB (the vector unit
 alone reached 14 GB of this machine's 15). The owner rents a larger
-machine; budget about R1,000 (about $55) in all. Long runs go there;
+machine; budget about R1,200 (about $65) in all. Long runs go there;
 synthesis, placement checks and tests stay on the cloud session. Report
 spending against the budget, and say before a run would pass it.
