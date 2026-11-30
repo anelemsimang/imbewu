@@ -54,7 +54,10 @@ fi
 # The lanes fill M1-M7 with their own wiring: the unit wires over them on
 # M8/M9 too, with the simplified lane outline (as the engine, w2_engine.sh)
 export W2_SIG_LAYERS=M2-M9 W2_CLK_LAYERS=M4-M9
-python3 tools/w2_simple_lef.py $L/abstract.lef $L/abstract_simple.lef
+# M6/M7: the whole lane blocked (its only pins there are power stripes):
+# the first full routing stalled at 7,500 conflicts, most of them on M6 in
+# the gaps between the lane's edge wire pieces
+python3 tools/w2_simple_lef.py $L/abstract.lef $L/abstract_simple.lef 2.0 M1,M2,M3,M4,M5,M6,M7 M6,M7
 export MACRO_LEF=abstract_simple.lef
 export MEMS="$(for m in $MEMS; do echo $MEM/${m%%:*}; done)"
 if [ $STAGE = all ] || [ $STAGE = place ]; then

@@ -7,7 +7,9 @@ set PERIOD $::env(PERIOD)
 source tools/w2_pdk.tcl
 source tools/w2_reports.tcl
 source tools/w2_extract.tcl
-set_thread_count [exec nproc]
+# DRT_THREADS: fewer threads need less memory (the vector unit's routing
+# was killed at 14 GB with 4)
+set_thread_count [expr {[info exists ::env(DRT_THREADS)] ? $::env(DRT_THREADS) : [exec nproc]}]
 
 w2_read_tech $P $W2_TYP
 read_db $OUT/groute.odb
