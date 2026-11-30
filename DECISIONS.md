@@ -469,3 +469,19 @@ runs three real three-layer jobs (SiLU, RMSNorm, softmax; FP8, FP4 and
 INT8 middle formats). All 8 tiles run each job at once, and every
 intermediate and final word of every tile is checked in the HBM models:
 0 errors.
+
+### D-034 - Aim for the highest score within one H100-class chip; budget for the bigger machine
+Decided 2026-11-30 by the owner: take whichever design choices give the
+highest D-026 score, on paper. The limits that keep the score fair are
+those of one real chip of the H100's class: one piece of silicon no
+larger than the largest a factory can print in one exposure (about
+830 mm^2, the H100 is 814) and about 700 W. Within them the levers are,
+in order of risk: more tiles (copies of the proven tile), a faster clock,
+then more multiplications per cell per tick. The choice is made with the
+tile's measured size and power, scaled to 4 nm, once it is laid out.
+
+Computing power: the tile's routing needs about 64 GB (the vector unit
+alone reached 14 GB of this machine's 15). The owner rents a larger
+machine; budget about R1,000 (about $55) in all. Long runs go there;
+synthesis, placement checks and tests stay on the cloud session. Report
+spending against the budget, and say before a run would pass it.
