@@ -9,10 +9,11 @@
 # MC = 5: each instruction takes 5 ticks, so the lane has 5 ticks (6 ns
 # at 1.2 ns; 4 ticks were 0.48 ns short in the first placement) from the
 # registers to the registers; MCR = 20 for a lane max; a lane sum
-# uses 16 adders in 5 passes of SPT = 4 ticks (the 31-adder tree it
+# uses 16 adders in 5 passes of SPT = 6 ticks (one pass: reading the
+# registers 1.7 ns plus an addition 4.1 ns; 4 ticks were 1.1 ns short) (the 31-adder tree it
 # replaced was 3/4 of the unit's cells, and its routing needed more than
 # 15 GB).
-export MC=${MC:-5} MCR=${MCR:-20} SPT=${SPT:-4}
+export MC=${MC:-5} MCR=${MCR:-20} SPT=${SPT:-6}
 # Usage: [STAGE=synth|place|route|all] tools/w2_vu.sh LANE_LABEL [PERIOD] [LABEL]
 set -e
 STAGE=${STAGE:-all}
@@ -35,7 +36,7 @@ export MACROS=$L
 if [ $STAGE = synth ] || [ $STAGE = all ] || [ $STAGE = place ]; then
 STUBS=$(echo $(ls $MEM/imb_*.v | grep -v _sim.v))
 yosys -p "read_verilog -I rtl $STUBS rtl/fp32_add_fx.v rtl/fp32_ops.v rtl/vu_v2.v; \
-  chparam -set L 32 -set MC ${MC:-5} -set MCR ${MCR:-20} -set SPT ${SPT:-4} vu_v2; hierarchy -top vu_v2; rename -top vu_v2; blackbox vu_lane; \
+  chparam -set L 32 -set MC ${MC:-5} -set MCR ${MCR:-20} -set SPT ${SPT:-6} vu_v2; hierarchy -top vu_v2; rename -top vu_v2; blackbox vu_lane; \
   synth -top vu_v2 -noshare -run :fine; \
   techmap -autoproc -map tools/w2_memmap.v t:\$mem_v2; \
   tee -o $OUT/mems_left.txt select -count t:\$mem_v2; \

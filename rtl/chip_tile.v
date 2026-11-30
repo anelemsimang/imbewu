@@ -8,7 +8,7 @@
 // answers it reads) arrives over the network.
 // DRAIN = 1 uses the engine as laid out (results handed down, D-031).
 // VUMC = 5: each vector-unit instruction takes 5 ticks, a lane max
-// VUMCR = 20, a lane sum 5 passes of VUSPT = 4 (same results).
+// VUMCR = 20, a lane sum 5 passes of VUSPT = 6 (same results).
 module chip_tile #(
     parameter N   = 4,
     parameter G   = 16,
@@ -19,8 +19,8 @@ module chip_tile #(
                                  // takes 4.0 ns laid out, plus about 1.2 ns of
                                  // wires across the unit (vu_v2.v MC)
     parameter VUMCR = 20,        // ticks for a lane max (MCR)
-    parameter VUSPT = 4,         // ticks per pass of a lane sum: 16 adders
-                                 // used 5 times, 20 ticks in all (SPT)
+    parameter VUSPT = 6,         // ticks per pass of a lane sum: 16 adders
+                                 // used 5 times, 30 ticks in all (SPT)
     parameter XW  = 5, YW = 5, TW = 7, CAW = 26, D = 4
 ) (
     input  wire               clk,

@@ -9,14 +9,14 @@
 # (vu_v2.v), so every path that starts at what an instruction reads (the
 # vector registers, the constants, the program memory's output) has 5 ticks.
 # The lane max tree has MCR = 20; the lane sum's 16 adders are used in 5
-# passes of SPT = 4 ticks, so every path through them has 4 (their inputs
+# passes of SPT = 6 ticks, so every path through them has 6 (their inputs
 # and partial sums change only between passes). The sequencer's own paths (tick counter, "last tick") have one.
 set P      $::env(PLATFORM)
 set OUT    $::env(OUT)
 set PERIOD $::env(PERIOD)
 set MC     [expr {[info exists ::env(MC)] ? $::env(MC) : 5}]
 set MCR    [expr {[info exists ::env(MCR)] ? $::env(MCR) : 20}]
-set SPT    [expr {[info exists ::env(SPT)] ? $::env(SPT) : 4}]
+set SPT    [expr {[info exists ::env(SPT)] ? $::env(SPT) : 6}]
 source tools/w2_pdk.tcl
 source tools/w2_reports.tcl
 set_thread_count [exec nproc]

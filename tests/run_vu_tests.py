@@ -18,7 +18,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.join(ROOT, "build", "vu")
 VU_RTL = os.environ.get("IMBEWU_VU", "rtl/vu_v1.v")
 VU2_RTL = os.environ.get("IMBEWU_VU2", "rtl/vu_v2.v")
-# IMBEWU_VU_MC="5 20 4": ticks per instruction, per lane max, per lane-sum pass (vu_v2.v MC, MCR, SPT)
+# IMBEWU_VU_MC="5 20 6": ticks per instruction, per lane max, per lane-sum pass (vu_v2.v MC, MCR, SPT)
 VU_MC = os.environ.get("IMBEWU_VU_MC", "").split()
 VU_DEF = ([f"-DVU_MC={VU_MC[0]}"] if VU_MC else []) + ([f"-DVU_MCR={VU_MC[1]}"] if len(VU_MC) > 1 else []) + ([f"-DVU_SPT={VU_MC[2]}"] if len(VU_MC) > 2 else [])
 
