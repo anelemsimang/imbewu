@@ -2195,3 +2195,38 @@ FP32 adders). It is the first place to save area: one adder used five
 times over 20 ticks would do the same work.
 
 Score unchanged at 0.0087.
+
+## 2026-11-30: The vector unit's lane sum on reused adders; routing hits the 15 GB limit
+
+Detailed routing of the 296,000-cell vector unit was killed for memory
+(14 GB of 15) at 60% of its first pass, with 40,000 conflicts open.
+The lane sum now uses 16 adders over 5 passes (pairs of lanes, then
+pairs of those sums: the same order, so the same results) instead of a
+31-adder tree:
+
+| | Before | After |
+|---|---|---|
+| Cells (unit's own logic, lanes not counted) | 296,000 | 195,812 |
+| Lane sum ticks (`SPT` per pass x 5) | 20 | 30 (`SPT` = 6) |
+| Worst setup slack, estimated wires | -0.028 ns | +0.039 ns (862 MHz against 833) |
+| Worst hold slack | +0.021 ns | +0.004 ns |
+
+Four ticks per pass were 1.1 ns short (reading the registers 1.7 ns,
+an addition 4.1 ns). All tests pass at 5 / 20 / 6; the chip's jobs:
+SiLU 16,148 ticks, RMSNorm 16,616, softmax 16,463.
+
+The second detailed routing got through 14 of its 30 passes (6.5
+hours, conflicts 110,797 -> 7,351) and was again killed at 14 GB. Of
+the conflicts left, about 5,600 were on M6, in the gaps between the
+lanes' edge wire pieces; the lanes have no signal pins on M6/M7, so the
+simplified lane outline now blocks the whole lane there
+(tools/w2_simple_lef.py FULL), and DRT_THREADS=2 routes with fewer
+threads. A third placement and routing with both was running when this
+was written.
+
+Computing power: the vector unit is at the limit of this machine's
+15 GB; the tile (engine, vector unit, memories and about 350,000 more
+cells) is about three times larger. Its routing needs a rented machine
+with about 64 GB; synthesis, placement and tests fit here.
+
+Score unchanged at 0.0087.
